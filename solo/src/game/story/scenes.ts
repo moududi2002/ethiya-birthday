@@ -5,6 +5,7 @@ import { input } from "../engine/input";
 import { Cake, cakePiece, Carousel, doubleDoor, Ferris, Food, food, fuchka, giftBox, mat, balloonProp, canvasTex } from "../engine/props";
 import { G, setG } from "../store";
 import { Director, ss, v3 } from "./Director";
+import { opening } from "./prologue";
 import { DADI_DUA, FINAL, GIFTS, LABIBA_MESSAGE, MA_LINE, OPENING, WALK_HOME, WALK_OUT, Who } from "./text";
 
 const PI = Math.PI, V = THREE.Vector3; const rnd = THREE.MathUtils.randFloat; const pickOne = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
@@ -13,8 +14,8 @@ const S: ((d: Director) => Promise<void>)[] = [];
 
 // =============================================================== 1 · opening
 S.push(async d => {
-  const e = d.e; await d.open("lane", "title", () => { e.cur.pos.set(-3.4, 1.5, 2.3); e.track((t, s) => { s.pos.set(-3.4 + Math.sin(t * .05) * 1.3, 1.55 + Math.sin(t * .07) * .15, 2.3); s.look.set(.2 + Math.sin(t * .04) * .5, 2.35, -7); s.fov = 46; }); });
-  setG({ phase: "title", cinema: false }); await d.until(() => G().phase === "play"); setG({ cinema: true, veil: false }); await d.wait(.8);
+  const e = d.e; await d.open("lane", "title", () => { e.outfit(1); e.cur.pos.set(-3.4, 1.5, 2.3); e.track((t, s) => { s.pos.set(-3.4 + Math.sin(t * .05) * 1.3, 1.55 + Math.sin(t * .07) * .15, 2.3); s.look.set(.2 + Math.sin(t * .04) * .5, 2.35, -7); s.fov = 46; }); });
+  await d.wait(1.6);
   e.shot([-2.2, 1.4, .4], [-3.4, 3.8, 9], { fov: 48, dur: 5.5 }); await d.wait(2.2); await d.caption(OPENING.date, 5); void audio.music("title");
   e.fx.rain = { kind: "petal", rate: 9, acc: 0, c: () => e.cam.position.clone().add(new V(0, -.5, 0).add(new V(0, 0, -2.4).applyQuaternion(e.cam.quaternion))), r: 2, h: 1.6, cols: ["#fff4e6", "#f7c8d3", "#ffffff"], size: .045 };
   setG({ caption: { text: OPENING.happy, big: true, key: 1 } }); audio.sfx("star", .7); await d.wait(4); setG({ caption: null }); await d.wait(.4); setG({ bday: { open: false } }); audio.sfx("whoosh", .4);
@@ -216,5 +217,5 @@ S.push(async d => {
   // last frame: cake, hearts, everybody
   await d.veil(true); await e.env("home"); e.outfit(1); homeDoor(d).set(0); const cake = placeCake(d); circle(d); const all = Object.keys(AROUND) as CharId[]; d.face(all, { smile: 1, laugh: .3 }); for (const k of all) c[k].lookAt(o => o.copy(e.cam.position)); void cake; e.track((t, s) => { const a = Math.sin(t * .12) * .45; s.pos.set(-1.55 + Math.sin(a) * 3.2, 1.6, -1.7 + Math.cos(a) * 3.3); s.look.set(-1.55, 1.18, -1.65); s.fov = 42; }); let ht = 0; d.every(dt => { ht -= dt; if (ht < 0) { ht = .3; e.fx.burst("heart", v3(-1.55 + rnd(-1.5, 1.5), rnd(.9, 1.3), rnd(-1.6, -.3)), 1, { speed: .25, size: .07, life: 4, cols: ["#ff5c86", "#ff9db4", "#ffd166"] }); } }); setG({ veil: false }); await d.wait(.8); d.pop(v3(-1.55, 2.4, -1.4), 120); audio.sfx("applause", .8); c.ethia.gesture("f_wave_01"); for (const f of family) c[f].gesture(f === "mia" ? "m_claphands_01" : "f_claphands_01", true); setG({ unlocked: 13, ending: true }); await d.until(() => false);
 });
-export const scenes = S;
+export const scenes = [...opening, ...S];
 export type { Character };

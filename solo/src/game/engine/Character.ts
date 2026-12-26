@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { Clip, ClipSet, mix, sample } from "./anim";
 
-export type CharId = "ethia" | "labiba" | "mia" | "ma" | "dadi" | "moududi" | "npcman" | "npcwoman";
+export type CharId = "ethia" | "labiba" | "mia" | "ma" | "dadi" | "moududi" | "nafisa" | "npcman" | "npcwoman";
 export type Face = Partial<Record<"smile" | "laugh" | "aa" | "oo" | "browUp" | "browSad" | "browDown" | "sour" | "sad" | "blinkL" | "blinkR", number>>;
 const V = THREE.Vector3, Q = THREE.Quaternion;
 const v1 = new V(), v2 = new V(), v3 = new V(), v4 = new V(), v5 = new V(), q1 = new Q(), q2 = new Q(), q3 = new Q(), q4 = new Q(), m1 = new THREE.Matrix4(), e1 = new THREE.Euler();

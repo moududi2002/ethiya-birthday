@@ -6,6 +6,7 @@ import { audio } from "@/game/engine/audio";
 import { NAMES, SCENES } from "@/game/story/text";
 import { toggleFull } from "@/game/full";
 import { Cards } from "./Cards";
+import { Letter } from "./Letter";
 import { G, Playable, setG, useGame } from "@/game/store";
 
 /** reveals a line word by word so Bengali conjuncts never break apart */
@@ -21,9 +22,11 @@ function Stick() {
 
 export function Hud() {
   const s = useGame(); if (s.phase !== "play") return null; const d = rt.director!, e = rt.engine!;
-  return <div className={"hud" + (s.cinema ? " cine" : "") + (s.touch ? " touch" : "") + (s.cards || s.bday ? " carding" : "")}>
+  return <div className={"hud" + (s.cinema ? " cine" : "") + (s.touch ? " touch" : "") + (s.cards || s.bday ? " carding" : "") + (s.letter ? " reading" : "")}>
     <div className="bars" aria-hidden />
     {s.sceneTitle && <div className="chapter" key={s.scene}><small>দৃশ্য {(s.scene + 1).toLocaleString("bn-BD")}</small><h2>{s.sceneTitle}</h2></div>}
+    <Letter />{s.pager && <div className="pager"><button className="ghost" disabled={!s.pager.prev} onClick={() => d.pageHit?.("prev")}>Previous</button><button className="primary" onClick={() => d.pageHit?.("next")}>{s.pager.last ? "পড়া শেষ" : "Next"}</button></div>}
+    {s.count !== null && <div className="count last" role="timer"><b key={s.count}>{s.count.toLocaleString("bn-BD")}</b></div>}
     <Cards pick={s.cakeHint ? i => d.cardPick?.(i) : null} />
     <button className="fullbtn" aria-label="পুরো পর্দা" onClick={toggleFull}><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg></button>
     <button className="pausebtn" aria-label="থামাও" onClick={() => setG({ paused: true, panel: "none" })}><i /><i /></button>
@@ -39,8 +42,8 @@ export function Hud() {
     {s.action && <button className="action" onPointerDown={() => { d.actionHeld = true; }} onPointerUp={() => { d.actionHeld = false; }} onPointerLeave={() => { d.actionHeld = false; }} onPointerCancel={() => { d.actionHeld = false; }} onContextMenu={x => x.preventDefault()} onClick={() => d.actionHit?.()}><b>{s.action.label}</b>{s.action.hint && <small>{s.action.hint}</small>}</button>}
     {s.control && s.selectable.length > 1 && <div className="who" role="radiogroup" aria-label="চরিত্র বেছে নাও">{s.selectable.map((p: Playable, i) => <button key={p} role="radio" aria-checked={s.active === p} className={s.active === p ? "on" : ""} style={{ ["--c" as any]: NAMES[p].color }} onClick={() => { audio.sfx("click", .5); setG({ active: p }); }}><i className={"face " + p} /><span>{NAMES[p].name}</span>{!s.touch && <kbd>{i + 1}</kbd>}</button>)}</div>}
     {s.control && s.touch && <><Stick /><button className="run" onPointerDown={() => { input.runBtn = true; }} onPointerUp={() => { input.runBtn = false; }} onPointerCancel={() => { input.runBtn = false; }} onPointerLeave={() => { input.runBtn = false; }}>দৌড়</button></>}
-    {s.control && !s.touch && s.scene === 1 && <div className="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> হাঁটা <kbd>Shift</kbd> দৌড় <kbd>E</kbd> কাজ করা · মাউস টেনে ক্যামেরা ঘোরাও</div>}
-    {s.control && s.touch && s.scene === 1 && <div className="keys">বাঁয়ে জয়স্টিক দিয়ে হাঁটো, স্ক্রিন টেনে চারপাশ দেখো, চিহ্নে চাপ দাও</div>}
+    {s.control && !s.touch && s.scene === 5 && <div className="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> হাঁটা <kbd>Shift</kbd> দৌড় <kbd>E</kbd> কাজ করা · মাউস টেনে ক্যামেরা ঘোরাও</div>}
+    {s.control && s.touch && s.scene === 5 && <div className="keys">বাঁয়ে জয়স্টিক দিয়ে হাঁটো, স্ক্রিন টেনে চারপাশ দেখো, চিহ্নে চাপ দাও</div>}
     <span className="sr" aria-live="polite">{s.line ? `${s.line.name}: ${s.line.text}` : s.caption?.text ?? ""}</span>
   </div>;
 }
