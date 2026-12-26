@@ -1,15 +1,27 @@
-# ইথিয়া ফাইরুজ · একটি জন্মদিনের গল্প
+# ইথিয়া মনি · একটি জন্মদিনের গল্প
 
-দুই বোন, এক পরিবার আর একটা রাত। ব্রাউজারে চলা ছোট্ট একটি 3D গল্প-গেম।
+দুই বোন, এক পরিবার আর একটা রাত। তিনজন তিনটা ডিভাইস থেকে একই সঙ্গে খেলে, দর্শকেরা পাশে বসে দেখে। ব্রাউজারে চলা একটি real-time 3D গল্প-গেম।
 
 ```bash
 npm install
-npm run dev      # http://localhost:3000
-npm run build    # out/ ফোল্ডারে স্ট্যাটিক সাইট
+npm run build            # out/ ফোল্ডারে সাইট
+npm run codes            # চারটি গোপন কোড (একবারই দেখায়, ./data-তে শুধু হ্যাশ থাকে)
+npm start                # http://127.0.0.1:3047
+npm test                 # গল্প-সার্ভারের পরীক্ষা
 ```
 
-- **সংলাপ বদলাতে:** `src/game/story/text.ts` (বাকি সংলাপ `scenes.ts`-এ)
-- **দৃশ্যের কাজকর্ম ও ক্যামেরা:** `src/game/story/scenes.ts`
-- **ইঞ্জিন:** `src/game/engine/` (চরিত্র, IK, কাপড়, চুল, আলো, শব্দ)
-- **মডেল, আলো ও সুর বানানোর স্ক্রিপ্ট:** `tools/` (Blender/Python; সাইট চালাতে লাগে না)
-- বিস্তারিত: [docs/DESIGN.md](docs/DESIGN.md) · লাইসেন্স: [CREDITS.md](CREDITS.md)
+`npm run dev` শুধু ছবি দেখায়; খেলা চলে `npm start`-এর সার্ভার দিয়ে।
+
+| কী বদলাতে চান | কোথায় |
+|---|---|
+| চরিত্রদের সংলাপ | `src/game/story/text.ts`, `scenes.ts`, `prologue.ts` |
+| ফরমান, লাবিবার চিঠি | `server/content.mjs` (ব্রাউজারের কোডে থাকে না) |
+| কে কখন কী করবে, গোপন নির্দেশনা | `server/plan.mjs` |
+| রুম, ঘড়ি, নিয়ম | `server/room.mjs` |
+| কোড, সেশন, rate limit | `server/auth.mjs` |
+
+- **VPS:** প্রথমবার `sudo bash deploy/setup.sh`, নতুন সংস্করণ `sudo bash deploy/update.sh`, কোড `sudo bash deploy/codes.sh`
+- **পরিচালক:** `gm` কোড দিয়ে ঢুকলে প্যানেল পাওয়া যায় (রিহার্সাল, দৃশ্য বদল, আটকে গেলে এগিয়ে দেওয়া)
+- **লাবিবার নিজের গলায় চিঠি (ঐচ্ছিক):** `letter-1.mp3` থেকে `letter-8.mp3` রাখুন `/var/lib/ethiya-birthday/voice/`-এ, পাতার লেখা গলার সঙ্গে আলোকিত হবে
+- বিস্তারিত: [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md) · [docs/DESIGN.md](docs/DESIGN.md) · লাইসেন্স [CREDITS.md](CREDITS.md)
+- আগের একা-খেলার সংস্করণ: git tag `v1-solo`

@@ -51,4 +51,4 @@ server {
 N
 [ -n "$LINK" ] && ln -sf "$CONF" "$LINK"; fi
 nginx -t && systemctl reload nginx
-sleep 1; curl -fsS http://127.0.0.1:$PORT/healthz && echo && echo "চলছে। এবার HTTPS: certbot --nginx -d $DOMAIN"
+sleep 1; curl -fsS http://127.0.0.1:$PORT/healthz && echo && echo "চলছে। এবার HTTPS: certbot --nginx -d $DOMAIN"; [ -f /var/lib/$NAME/codes.json ] || echo "এরপর কোড বানান: sudo bash deploy/codes.sh"
