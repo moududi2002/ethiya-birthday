@@ -1,7 +1,7 @@
 import * as THREE from "three";
 const rnd = THREE.MathUtils.randFloat;
 interface Bit { p: THREE.Vector3; v: THREE.Vector3; life: number; max: number; s: number; c: THREE.Color; g: number; drag: number; r: THREE.Euler; w: THREE.Vector3; sway: number }
-const N = 420, M = 900;
+const N = 420, M = 2400;
 /** pooled flat pieces (petals, confetti, hearts) and additive sparks */
 export class FX {
   group = new THREE.Group(); private kinds: Record<string, { mesh: THREE.InstancedMesh; bits: Bit[] }> = {}; private sparks: Bit[] = []; private pts: THREE.Points; private pa: Float32Array; private ca: Float32Array; private sa: Float32Array;
@@ -20,6 +20,7 @@ export class FX {
     for (let i = 0; i < n; i++) { const a = rnd(0, 6.283), e = Math.acos(rnd(-1, 1)), v = new THREE.Vector3(Math.sin(e) * Math.cos(a), Math.cos(e) * .8 + up * .6, Math.sin(e) * Math.sin(a)).multiplyScalar(speed * rnd(.35, 1)); const b = this.bit(p, v, life * rnd(.6, 1.2), size * rnd(.7, 1.3), cols[i % cols.length], g, drag); b.p.x += rnd(-spread, spread); b.p.y += rnd(-spread, spread); b.p.z += rnd(-spread, spread); const L = kind === "spark" ? this.sparks : this.kinds[kind].bits; if (L.length < (kind === "spark" ? M : N)) L.push(b); }
   }
   firework(p: THREE.Vector3, col: string, n = 120, R = 7) { for (let i = 0; i < n && this.sparks.length < M; i++) { const a = rnd(0, 6.283), e = Math.acos(rnd(-1, 1)), s = R * rnd(.75, 1.05); this.sparks.push(this.bit(p, new THREE.Vector3(Math.sin(e) * Math.cos(a) * s, Math.cos(e) * s, Math.sin(e) * Math.sin(a) * s), rnd(1.4, 2.6), rnd(.7, 1.15), i % 5 ? col : "#ffffff", -2.2, 1.5)); } }
+  heart(p: THREE.Vector3, col: string, R = 7, n = 110) { for (let i = 0; i < n && this.sparks.length < M; i++) { const a = i / n * 6.2832, x = 16 * Math.sin(a) ** 3 / 16, y = (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 16, k = R * 1.5 * rnd(.94, 1.04); this.sparks.push(this.bit(p, new THREE.Vector3(x * k, y * k, rnd(-.5, .5)), rnd(1.9, 2.8), rnd(.8, 1.2), i % 6 ? col : "#ffe9ef", -1.2, 1.5)); } }
   clear() { for (const k in this.kinds) this.kinds[k].bits.length = 0; this.sparks.length = 0; this.rain = null; }
   update(dt: number, px: number) {
     (this.pts.material as THREE.ShaderMaterial).uniforms.h.value = px;

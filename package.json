@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "node server/index.mjs",
-    "typecheck": "tsc --noEmit"
+    "test": "node --test test/room.test.mjs", "codes": "node server/codes.mjs", "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

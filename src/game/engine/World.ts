@@ -1,11 +1,13 @@
 import * as THREE from "three";
 import type { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
-export type EnvId = "home" | "lane" | "kacchi" | "street" | "fair";
+export type EnvId = "home" | "lane" | "kacchi" | "street" | "fair" | "royal" | "roof";
 interface Cfg { sky: boolean; moon: [number, number, number]; key: [number, number, number]; keyCol: string; keyI: number; hemi: [string, string, number]; rim: [string, number]; envI: number; amb: string; ambV: number; expo: number; fog?: [string, number, number]; ground: [number, number, number, number, number][] }
 export const ENVS: Record<EnvId, Cfg> = {
   home: { sky: true, moon: [.4, .5, -1], key: [-1.6, 4.2, 3.2], keyCol: "#ffdcb8", keyI: 2.1, hemi: ["#ffe9d2", "#8a6a52", .75], rim: ["#ffc890", .9], envI: .75, amb: "", ambV: 0, expo: 1.05, ground: [[-4, 4, -7.5, 3.4, .004]] },
   lane: { sky: true, moon: [-.35, .52, 1], key: [-2.2, 5, 3.4], keyCol: "#b9cdff", keyI: 1.15, hemi: ["#8fa6e0", "#3a3340", .55], rim: ["#9db8ff", 1.0], envI: .5, amb: "amb_night", ambV: .55, expo: 1.12, fog: ["#131c3a", 24, 85], ground: [[-30, 30, -2.3, 16, .004], [-30, 30, -3.6, -2.3, .066], [-30, 30, -8, -3.6, .034]] },
+  royal: { sky: true, moon: [0, .22, -1], key: [1.6, 5, 3.4], keyCol: "#ffd9a2", keyI: 2.1, hemi: ["#ffe2b8", "#7a4030", .75], rim: ["#ffc070", 1.1], envI: .75, amb: "", ambV: 0, expo: 1.08, ground: [[-2.5, 2.5, -9, -7.4, .484], [-3, 3, -9, -6.9, .324], [-3.5, 3.5, -9, -6.4, .164], [-6.5, 6.5, -6.4, 9, .016]] },
+  roof: { sky: true, moon: [-.42, .46, -1], key: [1.8, 5, 3.6], keyCol: "#ffdcae", keyI: 1.6, hemi: ["#b9bdf0", "#5a4638", .7], rim: ["#9db4ff", 1.2], envI: .6, amb: "amb_night", ambV: .4, expo: 1.12, fog: ["#141b38", 40, 130], ground: [[-6.5, 6.5, -3.6, 4.5, .004]] },
   kacchi: { sky: false, moon: [0, 1, 0], key: [1.5, 4, 2.6], keyCol: "#ffcf9a", keyI: 1.9, hemi: ["#ffd9b0", "#6a3c28", .7], rim: ["#ffb070", .8], envI: .65, amb: "amb_rest", ambV: .5, expo: 1.08, ground: [[-6, 6, -4.6, 4.6, .004]] },
   street: { sky: true, moon: [.3, .75, -.6], key: [1.8, 5, 3.6], keyCol: "#ffd9ae", keyI: 1.5, hemi: ["#b7b4e0", "#5a4638", .7], rim: ["#ffb27a", 1.0], envI: .6, amb: "amb_street", ambV: .55, expo: 1.1, fog: ["#1a1c34", 26, 80], ground: [[-24, 24, -1.2, 4.2, .004], [-24, 24, -6, -1.2, .084], [-24, 24, 4.2, 6.6, .084]] },
   fair: { sky: true, moon: [-.5, .7, -.5], key: [2, 5, 3.5], keyCol: "#ffd6a6", keyI: 1.5, hemi: ["#c3b2e8", "#6a4c3a", .75], rim: ["#ff9ac0", 1.1], envI: .6, amb: "amb_fair", ambV: .55, expo: 1.1, fog: ["#1b1a36", 34, 95], ground: [[-19, 19, -15, 17, .004]] },
@@ -29,13 +31,13 @@ export class World {
   id: EnvId; group = new THREE.Group(); data!: EnvData; cfg: Cfg; envMap: THREE.Texture | null = null; private leaves: { value: number }[] = []; sky?: THREE.Mesh; private cube?: THREE.WebGLCubeRenderTarget; bulbs: THREE.MeshBasicMaterial[] = [];
   constructor(id: EnvId) { this.id = id; this.cfg = ENVS[id]; }
   async load(L: GLTFLoader, R: THREE.WebGLRenderer, onP: (n: number) => void) {
-    const TL = new THREE.TextureLoader(), A = "assets/"; const tex = (n: string) => { let p = texCache.get(n); if (!p) { p = TL.loadAsync(`${A}tex/${n.replace(".png", ".webp")}`).then(t => { t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, R.capabilities.getMaxAnisotropy()); return t; }); texCache.set(n, p); } return p; };
+    const TL = new THREE.TextureLoader(), A = "/assets/"; const tex = (n: string) => { let p = texCache.get(n); if (!p) { p = TL.loadAsync(`${A}tex/${n.replace(".png", ".webp")}`).then(t => { t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, R.capabilities.getMaxAnisotropy()); return t; }); texCache.set(n, p); } return p; };
     const [g, data, lm] = await Promise.all([L.loadAsync(`${A}env/${this.id}.glb`, e => e.total && onP(e.loaded / e.total * .5)), fetch(`${A}env/${this.id}.json`).then(r => r.json()), TL.loadAsync(`${A}env/${this.id}_lm.webp`)]);
     this.data = data; lm.channel = 1; lm.flipY = false; lm.colorSpace = THREE.SRGBColorSpace; lm.anisotropy = 2; onP(.7); const meshes: THREE.Mesh[] = []; g.scene.traverse(o => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); });
     await Promise.all(meshes.map(async o => {
       const m = o.material as THREE.MeshStandardMaterial, x = (m.userData ?? {}) as any, map = x.tex ? await tex(x.tex) : null, col = m.color.clone(); if (x.emis) col.multiplyScalar(Math.min(x.emis, 4) * (x.tex ? .85 : 1));
       const b = new THREE.MeshBasicMaterial({ color: col, map, side: m.side, alphaTest: m.alphaTest > 0 ? .45 : 0, lightMap: x.lm ? lm : null, lightMapIntensity: Math.PI * data.lmScale }); b.name = m.name; b.userData = x; o.matrixAutoUpdate = false; o.updateMatrix();
-      const outdoor = this.id !== "home" && this.id !== "kacchi", leafy = /leaf|krishna|palm|rose|marigold/.test(m.name); const fill = (s: any) => { s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", `outgoingLight+=diffuseColor.rgb*vec3(${leafy ? ".10,.13,.20" : ".035,.045,.085"});\n#include <opaque_fragment>`); };
+      const outdoor = this.id !== "home" && this.id !== "kacchi" && this.id !== "royal", leafy = /leaf|krishna|palm|rose|marigold/.test(m.name); const fill = (s: any) => { s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", `outgoingLight+=diffuseColor.rgb*vec3(${leafy ? ".10,.13,.20" : ".035,.045,.085"});\n#include <opaque_fragment>`); };
       if (outdoor && !leafy && x.lm) { b.onBeforeCompile = fill; b.customProgramCacheKey = () => "fill"; }
       if (leafy && outdoor) { const u = { value: 0 }; this.leaves.push(u); b.customProgramCacheKey = () => "leaf"; b.onBeforeCompile = s => { fill(s); s.uniforms.uT = u; s.vertexShader = "uniform float uT;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nfloat sw=smoothstep(1.,6.,position.y);transformed.x+=sin(uT*1.3+position.x*.7+position.z)*.07*sw;transformed.z+=cos(uT*1.1+position.x+position.z*.6)*.06*sw;transformed.y+=sin(uT*2.1+position.x*2.)*.02*sw;"); }; }
       if (/^bulb/.test(m.name)) this.bulbs.push(b); o.material = b; (o as any).userData = {}; this.group.add(o);
@@ -47,7 +49,7 @@ export class World {
     for (const o of this.group.children) { const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial; if (m?.userData?.refl) { m.envMap = this.cube.texture; m.reflectivity = m.userData.refl; m.combine = THREE.AddOperation; m.needsUpdate = true; } }
     onP(1); return this;
   }
-  groundY(x: number, z: number) { for (const [x0, x1, z0, z1, y] of this.cfg.ground) if (x >= x0 && x <= x1 && z >= z0 && z < z1) return y > .01 ? y - .004 : 0; return 0; }
+  groundY(x: number, z: number) { for (const [x0, x1, z0, z1, y] of this.cfg.ground) if (x >= x0 && x <= x1 && z >= z0 && z < z1) return y > .02 ? y - .004 : 0; return 0; }
   /** push a circle out of oriented boxes and keep it inside the bounds */
   collide(p: THREE.Vector3, r = .24, extra: number[][] = []) {
     for (let it = 0; it < 2; it++) for (const L of [this.data.colliders, extra]) for (const [cx, cz, hw, hd, a] of L) { const dx = p.x - cx, dz = p.z - cz, c = Math.cos(a), s = Math.sin(a), lx = dx * c - dz * s, lz = dx * s + dz * c, ex = hw + r - Math.abs(lx), ez = hd + r - Math.abs(lz); if (ex > 0 && ez > 0) { let ox = 0, oz = 0; if (ex < ez) ox = ex * Math.sign(lx || 1); else oz = ez * Math.sign(lz || 1); p.x += ox * c + oz * s; p.z += -ox * s + oz * c; } }

@@ -1,21 +1,32 @@
 "use client";
+import { useEffect, useState } from "react";
 import { audio } from "@/game/engine/audio";
-import { rt } from "@/game/runtime";
-import { FINAL, GIFTS, LABIBA_MESSAGE, OPENING, SCENES } from "@/game/story/text";
+import { net } from "@/game/net/net";
+import { Hero } from "@/game/net/types";
+import { FINAL, NAMES, OPENING } from "@/game/story/text";
 import { setG, useGame } from "@/game/store";
+export const bn = (n: number, o?: Intl.NumberFormatOptions) => n.toLocaleString("bn-BD", o);
+/** re-render on the shared server clock */
+export function useNow(ms = 100) { const [, set] = useState(0); useEffect(() => { const i = setInterval(() => set(x => x + 1), ms); return () => clearInterval(i); }, [ms]); return net.now(); }
 
-export function Veil() { const { veil, veilText, phase, progress } = useGame(); const load = phase === "loading" || phase === "boot"; return <div className={"veil" + (veil ? " on" : "")} aria-hidden={!veil}>{load ? <div className="loader"><svg viewBox="-50 -50 100 100" aria-hidden>{[0, 1, 2, 3, 4].map(i => <path key={i} d="M0 0C14 -14 10 -34 0 -42C-10 -34 -14 -14 0 0" transform={`rotate(${i * 72})`} style={{ opacity: progress * 5 > i ? 1 : .16 }} />)}<circle r="5" /></svg><p>রাতটা সাজানো হচ্ছে... {Math.round(progress * 100).toLocaleString("bn-BD")}%</p></div> : veilText && <p>{veilText}</p>}</div>; }
+export function Veil() { const { veil, veilText, phase, progress } = useGame(); const load = phase === "loading" || phase === "boot"; return <div className={"veil" + (veil ? " on" : "")} aria-hidden={!veil}>{load ? <div className="loader"><svg viewBox="-50 -50 100 100" aria-hidden>{[0, 1, 2, 3, 4].map(i => <path key={i} d="M0 0C14 -14 10 -34 0 -42C-10 -34 -14 -14 0 0" transform={`rotate(${i * 72})`} style={{ opacity: progress * 5 > i ? 1 : .16 }} />)}<circle r="5" /></svg><p>রাতটা সাজানো হচ্ছে... {bn(Math.round(progress * 100))}%</p></div> : veilText && <p>{veilText}</p>}</div>; }
 
-export function Title() {
-  const { phase, unlocked, stars, gifts } = useGame(); if (phase !== "title") return null;
-  const start = () => { audio.start(); audio.sfx("star", .7); setG({ phase: "play" }); };
-  return <div className="title"><div className="tbox"><small>২৭ ডিসেম্বর</small><h1>ইথিয়া ফাইরুজ</h1><p>দুই বোন, এক পরিবার, আর একটা রাত যেটা শুধু তার জন্য।</p>
-    <button className="primary" onClick={start}>গল্প শুরু করো</button>
-    <div className="row">{unlocked > 0 && <button onClick={() => { audio.start(); void rt.director!.go(Math.min(unlocked, SCENES.length - 1)); }}>যেখানে থেমেছিলে: {SCENES[Math.min(unlocked, SCENES.length - 1)]}</button>}<button onClick={() => { audio.start(); setG({ paused: true, panel: "settings" }); }}>শব্দ ও সেটিংস</button></div>
-    {(stars.length > 0 || gifts.length > 0) && <span className="tally">তারা {stars.length.toLocaleString("bn-BD")}/৭ · কার্ড {gifts.length.toLocaleString("bn-BD")}/১০</span>}
-    <span className="tip">হেডফোন লাগালে গল্পটা আরও কাছে আসবে</span></div></div>;
+export function Lobby() {
+  const s = useGame(); if (s.phase !== "lobby" || s.startAt) return null; const w = s.who, me = net.hero, mine = me && w?.roles[me]; const st = (h: Hero) => { const r = w?.roles[h]; return !r?.on ? ["wait", "Waiting to Join"] : r.ready ? ["ready", "Ready to Start"] : r.confirmed ? ["ok", "Character Confirmed"] : ["on", "Connected"]; };
+  return <div className="lobby"><header><h2>{me ? "সবাই এলেই গল্প শুরু" : "গল্পটা শুরু হওয়ার অপেক্ষায়"}</h2>{s.rehearsal && <em className="reh">রিহার্সাল চলছে</em>}{!!w?.viewers && <span>{bn(w.viewers)} জন দর্শক বসে আছেন</span>}</header>
+    <div className="seats">{(["labiba", "ethia", "mia"] as Hero[]).map(h => { const [k, t] = st(h); return <div key={h} className={"glass seat " + k + (me === h ? " me" : "")} style={{ ["--c" as any]: NAMES[h].color }}><b>{NAMES[h].name}{me === h && <small> (তুমি)</small>}</b><span><i />{t}</span></div>; })}</div>
+    {me && <button className={mine?.ready ? "ghost" : "primary"} onClick={() => { audio.start(); audio.sfx("click", .5); net.send({ t: "ready", on: !mine?.ready }); }}>{mine?.ready ? "প্রস্তুত! বাকিদের অপেক্ষায় (বদলাতে চাপ দাও)" : "আমি প্রস্তুত, শুরু করি"}</button>}
+    {s.role === "gm" && <button className="ghost" onClick={() => setG({ panel: "gm" })}>পরিচালকের প্যানেল</button>}</div>;
 }
-export function Ending() { const { ending, phase } = useGame(); if (!ending || phase !== "play") return null; return <div className="ending"><h2>{FINAL.happy}</h2><p>{FINAL.last}</p><div className="row"><button className="primary" onClick={() => void rt.director!.go(0)}>গল্পটা আবার দেখো</button><button onClick={() => setG({ paused: true, panel: "scenes" })}>কোনো একটা দৃশ্য দেখো</button><button onClick={() => setG({ paused: true, panel: "gifts" })}>কার্ডগুলো আবার পড়ো</button></div></div>; }
+export function Starting() { const { startAt, phase } = useGame(); if (!startAt || phase !== "lobby") return null; return <StartIn at={startAt} />; }
+function StartIn({ at }: { at: number }) { const left = Math.ceil((at - useNow(100)) / 1000); return <div className="starting" role="status"><h2>Everyone is Here!</h2><p>Your Special Day Is About to Begin...</p>{left <= 5 && left > 0 && <b key={left}>{bn(left)}</b>}</div>; }
 
-/** a small storybook for devices without WebGL */
-export function Fallback() { return <div className="fallback"><article><small>{OPENING.date}</small><h1>{OPENING.happy}</h1><p className="note">এই ডিভাইসে 3D গল্পটা চালানো গেল না। Chrome বা Safari-র নতুন ভার্সনে খুলে দেখো। ততক্ষণ চিঠিটা এখানেই পড়ো।</p>{LABIBA_MESSAGE.map((l, i) => <p key={i}>{l}</p>)}<p className="sign">লাবিবা</p><h2>দশটি কার্ড</h2><ul>{[...GIFTS.labiba, ...GIFTS.mia].map((g, i) => <li key={i}>{g}<em>{i < 5 ? "লাবিবা" : "মিয়াভাই"}</em></li>)}</ul><p>{FINAL.dua}</p></article></div>; }
+export function Countdown() {
+  const { target } = useGame(); const ms = Math.max(0, target - useNow(100)), t = Math.ceil(ms / 1000), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), sec = t % 60; useEffect(() => { if (t <= 10 && t > 0) audio.sfx("click", .6, t <= 3 ? 1.4 : 1); }, [t]);
+  if (t <= 10) return <div className="count last"><b key={t}>{t ? bn(t) : ""}</b></div>; const two = (n: number) => bn(n, { minimumIntegerDigits: 2 });
+  return <div className="count"><h2>একটি বিশেষ মুহূর্তের অপেক্ষায়...</h2><p>ইথিয়া মনির জন্মদিন শুরু হতে আর...</p><div className="digits" role="timer">{h > 0 && <span><b>{two(h)}</b><small>ঘণ্টা</small></span>}<span><b>{two(m)}</b><small>মিনিট</small></span><span><b>{two(sec)}</b><small>সেকেন্ড</small></span></div></div>;
+}
+export function Ending() { const { ending, phase, role } = useGame(); if (!ending || phase !== "play") return null; return <div className="ending"><h2>{FINAL.happy}</h2><p>{FINAL.last}</p><div className="row"><button className="primary" onClick={() => setG({ paused: true, panel: "gifts" })}>কার্ড আর তারাগুলো দেখো</button>{role === "gm" && <button onClick={() => setG({ panel: "gm" })}>কোনো দৃশ্য আবার দেখাও</button>}</div></div>; }
+
+/** for devices without WebGL */
+export function Fallback() { return <div className="fallback"><article><small>{OPENING.date}</small><h1>{OPENING.happy}</h1><p className="note">এই ডিভাইসে 3D গল্পটা চালানো গেল না। Chrome বা Safari-র নতুন ভার্সনে, অথবা অন্য একটা ফোনে খুলে দেখো।</p><p>{FINAL.dua}</p></article></div>; }

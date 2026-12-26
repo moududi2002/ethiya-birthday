@@ -2,7 +2,7 @@ import { G, useGame } from "../store";
 
 /** Web Audio: looping music with crossfades, an ambience bus and one-shot effects. Starts on the first user gesture. */
 class AudioSys {
-  ctx: AudioContext | null = null; private mg!: GainNode; private sg!: GainNode; private buf = new Map<string, Promise<AudioBuffer | null>>();
+  ctx: AudioContext | null = null; muted = false; private mg!: GainNode; private sg!: GainNode; private buf = new Map<string, Promise<AudioBuffer | null>>();
   private cur: { name: string; g: GainNode; src: AudioBufferSourceNode } | null = null; private amb: { name: string; g: GainNode; src: AudioBufferSourceNode } | null = null; private wantM = ""; private wantA = "";
   start() {
     if (this.ctx) { if (this.ctx.state === "suspended") void this.ctx.resume(); return; }
@@ -14,7 +14,7 @@ class AudioSys {
     ["click", "step0", "step1", "step2", "step3", "chime", "star", "whoosh"].forEach(n => void this.load(n));
     if (this.wantM) { const m = this.wantM; this.wantM = ""; void this.music(m); } if (this.wantA) { const a = this.wantA; this.wantA = ""; void this.ambience(a); }
   }
-  load(n: string) { let p = this.buf.get(n); if (!p) { p = fetch(`assets/audio/${n}.mp3`).then(r => r.arrayBuffer()).then(b => this.ctx!.decodeAudioData(b)).catch(() => null); this.buf.set(n, p); } return p; }
+  load(n: string) { let p = this.buf.get(n); if (!p) { p = fetch(n.startsWith("/") ? n : `/assets/audio/${n}.mp3`).then(r => r.arrayBuffer()).then(b => this.ctx!.decodeAudioData(b)).catch(() => null); this.buf.set(n, p); } return p; }
   private loop(b: AudioBuffer, bus: GainNode, fade: number, v: number) {
     const c = this.ctx!, src = c.createBufferSource(), g = c.createGain(); src.buffer = b; src.loop = true; src.loopStart = .45; src.loopEnd = Math.max(1, b.duration - .55 - Math.max(0, b.duration - Math.floor(b.duration * 100) / 100)); g.gain.value = 0; g.gain.linearRampToValueAtTime(v, c.currentTime + fade); src.connect(g).connect(bus); src.start(0, .02); return { src, g };
   }
@@ -23,8 +23,8 @@ class AudioSys {
   async ambience(n: string, v = .6) { if (this.wantA === n) return; this.wantA = n; if (!this.ctx) return; this.stop(this.amb); this.amb = null; if (!n) return; const b = await this.load(n); if (!b || this.wantA !== n) return; this.amb = { name: n, ...this.loop(b, this.sg, 2, v) }; }
   duck(on: boolean) { if (this.ctx && this.cur) this.cur.g.gain.setTargetAtTime(on ? .45 : 1, this.ctx.currentTime, .4); }
   /** returns length in seconds */
-  sfx(n: string, v = 1, rate = 1, delay = 0) { if (!this.ctx) return; void this.load(n).then(b => { if (!b || !this.ctx) return; const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = v; s.connect(g).connect(this.sg); s.start(this.ctx.currentTime + delay); }); }
-  async song(n: string) { if (!this.ctx) return 0; const b = await this.load(n); if (!b) return 0; const s = this.ctx.createBufferSource(); s.buffer = b; s.connect(this.mg); s.start(); this.oneShot = s; return b.duration; }
+  sfx(n: string, v = 1, rate = 1, delay = 0) { if (!this.ctx || this.muted) return; void this.load(n).then(b => { if (!b || !this.ctx) return; const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = v; s.connect(g).connect(this.sg); s.start(this.ctx.currentTime + delay); }); }
+  async song(n: string) { if (!this.ctx || this.muted) return 0; const b = await this.load(n); if (!b) return 0; const s = this.ctx.createBufferSource(); s.buffer = b; s.connect(this.mg); s.start(); this.oneShot = s; return b.duration; }
   oneShot: AudioBufferSourceNode | null = null; stopSong() { try { this.oneShot?.stop(); } catch { /* already ended */ } this.oneShot = null; }
 }
 export const audio = new AudioSys();

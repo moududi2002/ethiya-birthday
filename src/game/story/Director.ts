@@ -3,57 +3,111 @@ import { Engine, Spot } from "../engine/Engine";
 import { Character, CharId, HandGoal, angDiff } from "../engine/Character";
 import { audio } from "../engine/audio";
 import { input } from "../engine/input";
-import { Choice, G, Playable, setG } from "../store";
-import { NAMES, SCENES, STARS, Who } from "./text";
+import { net } from "../net/net";
+import { Ev, Hero, HEROES, Pub, SceneInfo, Task } from "../net/types";
+import { Choice, G, setG } from "../store";
+import { NAMES, STARS, Who } from "./text";
 
 export class Cancel extends Error {}
 const V = THREE.Vector3; export const v3 = (x: number, y: number, z: number) => new V(x, y, z);
 export const ss = (x: number) => { x = THREE.MathUtils.clamp(x, 0, 1); return x * x * (3 - 2 * x); };
-let lineKey = 1;
+let lineKey = 1; const macro = () => new Promise<void>(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+/** what the acting player sees at a step; everybody else only sees the result */
+export type GateUi = { type: "action"; label: string; hint?: string } | { type: "menu"; title: string; items: Choice[]; close?: string } | { type: "pick"; spots: Omit<Spot, "use">[] } | { type: "hold"; label: string; meter: string; secs: number; fn?: (k: number) => void } | { type: "drag"; meter: string; hint: string; fn: (k: number) => void; read: () => number } | { type: "aim"; label: string; hint: string; meter: string; speed: number } | { type: "page"; page: number; pages: number } | { type: "cards"; hint: string; hit: (x: number, y: number) => string | null } | { type: "none" };
 
-/** Runs scenes as cancellable async scripts; every wait is driven by the game clock so pausing just works. */
+/**
+ * Runs scenes as cancellable async scripts on the shared story clock. The same script runs on every device;
+ * at each gate it waits for the server's numbered event, so all devices take the same path at the same time.
+ */
 export class Director {
-  token = 0; scenes: ((d: Director) => Promise<void>)[] = []; private cleanup: (() => void)[] = []; private waiters = new Set<{ fn: (dt: number) => boolean; ok: () => void; no: (e: Error) => void }>(); tap = false; running = false; auto = false;
-  constructor(public e: Engine) { e.hooks.add(dt => { for (const w of [...this.waiters]) if (w.fn(dt)) { this.waiters.delete(w); w.ok(); } this.tap = false; }); }
+  scripts: Record<string, (d: Director) => Promise<void>> = {}; info: SceneInfo | null = null; events: Ev[] = []; private gi = 0; private token = 0; private cleanup: (() => void)[] = []; private waiters = new Set<{ fn: (dt: number) => boolean; ok: () => void; no: (e: Error) => void }>();
+  waiting: { n: number; key: string; ui: GateUi; live: boolean; k: number; off: (() => void)[] } | null = null; private segAt = 0; private segT = 0; loading = false; fast = false; private fired = false; private pumping = false; private started = false; idle: (() => Promise<void>) | null = null; actionHeld = false; stage = "";
+  constructor(public e: Engine) { net.d = this; e.hooks.add(dt => { for (const w of [...this.waiters]) if (w.fn(dt)) { this.waiters.delete(w); this.fired = true; w.ok(); } }); e.clock = raw => this.clock(raw); }
   get c() { return this.e.chars; }
   until(fn: (dt: number) => boolean) { return new Promise<void>((ok, no) => this.waiters.add({ fn, ok, no })); }
-  wait(s: number) { let t = 0; return this.until(dt => (t += dt) >= s); }
+  wait(s: number) { let t = 0; return this.until(dt => (t += dt) >= s - 1e-6); }
   tween(s: number, fn: (k: number) => void, ease = ss) { let t = 0; return this.until(dt => { t += dt; fn(ease(Math.min(1, t / s))); return t >= s; }); }
-  /** persistent per-frame hook that disappears with the scene */
   every(fn: (dt: number, t: number) => void) { this.e.hooks.add(fn); const off = () => { this.e.hooks.delete(fn); }; this.cleanup.push(off); return off; }
   onEnd(f: () => void) { this.cleanup.push(f); }
-  private clean() { for (const f of this.cleanup.splice(0)) f(); const e = this.e; e.spots = []; e.stars.forEach(s => s.o.removeFromParent()); e.stars = []; e.followers = []; e.holding = false; e.auto = null; e.onSpecial = null; e.focus = null; e.fx.rain = null; e.shake = 0; for (const k in e.chars) { const c = e.chars[k as CharId]; c.release(9); c.look = null; c.stopGesture(); c.talking = false; c.closeEyes = false; c.chewing = 0; c.tilt.identity(); c.tuck = 0; c.backward = false; c.seat = 0; c.lean.set(0, 0, 0); c.headTilt = c.headNod = 0; c.wantSpeed = c.speed = 0; c.face = { smile: .35 }; c.idle(); } setG({ prompts: [], line: null, caption: null, menu: null, action: null, meter: null, objective: null, objectiveDone: false, control: false, cinema: true, selectable: [], cakeHint: null, starLine: null }); audio.stopSong(); audio.duck(false); }
-  async go(i: number) {
-    const my = ++this.token; for (const w of this.waiters) w.no(new Cancel()); this.waiters.clear(); await this.veil(true); if (my !== this.token) return; this.clean(); for (const k in this.c) this.c[k as CharId].setVisible(false); setG({ scene: i, paused: false, panel: "none", ending: false, phase: "play" }); this.running = true;
-    try { await this.scenes[i](this); if (my !== this.token) return; const n = i + 1; if (n < this.scenes.length) { setG({ unlocked: Math.max(G().unlocked, n) }); void this.go(n); } } catch (x) { if (!(x instanceof Cancel)) { console.error(x); throw x; } }
+  private clean() { this.closeGate(); for (const f of this.cleanup.splice(0)) f(); const e = this.e; e.spots = []; e.stars.forEach(s => s.o.removeFromParent()); e.stars = []; e.free = null; e.remote.clear(); e.holding = false; e.auto = null; e.focus = null; e.fx.rain = null; e.shake = 0; net.onEmote = null; for (const k in e.chars) { const c = e.chars[k as CharId]; c.release(9); c.look = null; c.stopGesture(); c.talking = false; c.closeEyes = false; c.chewing = 0; c.tilt.identity(); c.tuck = 0; c.backward = false; c.seat = 0; c.lean.set(0, 0, 0); c.headTilt = c.headNod = 0; c.wantSpeed = c.speed = 0; c.face = { smile: .35 }; c.idle(); } setG({ prompts: [], line: null, caption: null, menu: null, action: null, emote: null, pager: null, meter: null, control: false, cinema: true, cakeHint: null, starLine: null, letter: null, countdown: false, ending: false, sent: false }); audio.stopSong(); audio.duck(false); }
+  private cancel() { this.token++; for (const w of this.waiters) w.no(new Cancel()); this.waiters.clear(); return this.token; }
+  /** full picture from the server: after joining, reconnecting or a reset */
+  sync(s: Pub) {
+    if (s.phase === "story" && s.scene) { if (this.info && this.stage === "story" && this.info.run === s.scene.run && this.info.i === s.scene.i && s.events.length >= this.events.length && this.events.every((e, i) => e.id === s.events[i].id)) { this.events = [...s.events]; this.refresh(); if (this.scriptDone) this.report(); return; } this.enter(s.scene, s.events); }
+    else if (s.phase === "done") { if (this.stage !== "done") void this.side("done"); } else { this.info = null; void this.side("lobby"); }
   }
-  async veil(on: boolean, text = "") { setG({ veil: on, veilText: text }); await new Promise(r => setTimeout(r, on ? 650 : 60)); }
+  scriptDone = false; private report() { this.scriptDone = true; if (this.info) net.send({ t: "scened", run: this.info.run, scene: this.info.i }); }
+  /** entry hall, lobby and afterglow: local pictures with no gates */
+  async side(id: string) { if (this.stage === id) { setG({ phase: id === "lobby" ? "lobby" : G().phase }); return; } const my = this.cancel(); this.stage = id; this.want = true; this.info = null; this.events = []; this.started = false; setG({ veil: true, veilText: "", phase: id === "entry" ? "entry" : id === "lobby" ? "lobby" : "play" }); await new Promise(r => setTimeout(r, 450)); if (my !== this.token) return; this.clean(); for (const k in this.c) this.c[k as CharId].setVisible(false); this.run(my, id); }
+  enter(info: SceneInfo, events: Ev[]) {
+    const my = this.cancel(), fresh = this.stage !== "story"; this.stage = "story"; this.info = info; this.events = [...events]; this.gi = 0; this.scriptDone = false; this.started = false; this.segAt = info.at; this.segT = 0; this.want = true; setG({ veil: true, veilText: "", phase: "play", task: null, sent: false });
+    const wait = fresh ? 500 : Math.max(0, Math.min(700, info.at - net.story() - 200)); setTimeout(() => { if (my !== this.token) return; this.clean(); for (const k in this.c) this.c[k as CharId].setVisible(false); this.started = true; this.run(my, info.id); }, wait);
+  }
+  private run(my: number, id: string) { const f = this.scripts[id]; void (async () => { try { await f(this); if (my !== this.token) return; if (this.stage === "story") { this.report(); this.want = true; if (!this.fast) setG({ veil: true, veilText: "" }); } } catch (x) { if (x instanceof Cancel) return; console.error(x); if (my === this.token && this.stage === "story") net.ws?.close(); } })(); }
+
+  // ------------------------------------------------ shared clock
+  /** seconds this device is behind the shared story */
+  private behind() { return (net.story() - this.segAt) / 1000 - this.segT; }
+  private get ahead() { return this.events.length > this.gi; }
+  private clock(raw: number) {
+    const e = this.e; if (this.pumping) return; if (this.stage !== "story" || !this.started || this.loading) { e.step(Math.min(raw, .05)); return; } if (G().srvPause) { e.idleStep(raw); return; } if (this.scriptDone) { e.step(Math.min(raw, .05)); return; }
+    if (this.waiting) { if (!this.ahead) { e.step(Math.min(raw, .05)); return; } if (this.events.length > this.gi + 1 || (net.story() - this.events[this.gi].at) / 1000 > 1.2) { void this.catchUp(); return; } this.advance(Math.min(raw, .05)); return; }
+    const b = this.behind(); if (this.ahead || b > 1.2) { void this.catchUp(); return; }
+    this.advance(Math.min(Math.max(0, raw + THREE.MathUtils.clamp(b, -.4 * raw, .5 * raw)), .5));
+  }
+  private advance(dt: number, light = false) { while (dt > 1e-5) { const s = Math.min(dt, .05); if (!this.loading && !(this.waiting && !this.ahead)) this.segT += s; this.e.step(s, light); dt -= s; } }
+  private async catchUp() { this.pumping = true; const my = this.token, long = this.behind() > 5; if (long) setG({ veil: true, veilText: "গল্পটা যেখানে আছে, সেখানে নিয়ে যাচ্ছি..." }); this.fast = this.e.quiet = audio.muted = true; let t0 = performance.now(), shown = false; try { while (my === this.token && !this.scriptDone && !G().srvPause) { if (this.loading) { await new Promise(r => setTimeout(r, 30)); continue; } if (this.waiting && !this.ahead) break; if (!this.ahead && this.behind() < .06) break; this.fired = false; this.advance(this.ahead ? .05 : Math.min(.05, Math.max(.01, this.behind())), true); if (this.fired) { await macro(); await macro(); } if (performance.now() - t0 > 14) { await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); } shown = true; } } finally { this.pumping = false; this.fast = this.e.quiet = audio.muted = false; void shown; if (my === this.token) { setG({ veil: this.want, veilText: this.want ? this.wantText : "" }); this.refresh(); } } }
+
+  // ------------------------------------------------ gates
+  /** the step I may act on right now, if any */
+  private myTask(): Task | null { const g = G(), t = net.role === "gm" ? g.gmTask : g.task, w = this.waiting; if (!t || !w || !this.info || t.scene !== this.info.i || t.run !== this.info.run || t.n !== w.n || t.key !== w.key) return null; if (net.role === "gm") return g.rehearsal && t.role && !g.who?.roles[t.role]?.on ? t : null; return t.mine ? t : null; }
+  async gate(key: string, ui: GateUi = { type: "none" }): Promise<string> {
+    const n = this.gi, w = { n, key, ui, live: false, k: 0, off: [] as (() => void)[] }; this.waiting = w; setG({ sent: false }); this.refresh(); let heldK = 0, lastSent = 0; const fn = ui.type === "hold" || ui.type === "drag" ? ui.fn : undefined;
+    await this.until(dt => { const e = this.events[n]; if (e) return true; if (ui.type === "hold" || ui.type === "drag") { if (w.live) { if (ui.type === "hold") heldK = Math.max(0, heldK + (this.actionHeld || held ? dt : -dt * .5) / ui.secs); else heldK = Math.min(1, heldK + ui.read()); setG({ meter: { value: Math.min(1, heldK), label: ui.meter } }); if (this.e.t - lastSent > .08) { lastSent = this.e.t; net.send({ t: "prog", run: this.info!.run, scene: this.info!.i, n, k: Math.min(1, heldK) }); } if (heldK >= 1) this.answer("ok"); w.k = Math.min(1, heldK); } else if (!G().sent) { const p = net.prog; if (p.scene === this.info?.i && p.n === n) w.k = THREE.MathUtils.damp(w.k, p.k, 12, dt); } fn?.(w.k); } if (ui.type === "aim" && w.live) { w.k += dt; setG({ meter: { value: .5 + .5 * Math.sin(w.k * ui.speed * 2.4 - 1.5), label: ui.meter, aim: true } }); } if (ui.type === "cards" && w.live) for (const t of input.act || input.special ? [{ x: -1, y: -1 }] : input.taps) { const v = ui.hit(t.x, t.y); if (v) { this.answer(v); break; } } if (w.live && (ui.type === "action" || ui.type === "aim") && (input.act || input.special)) this.press(); return false; });
+    const e = this.events[n]; if (e.key !== key) throw new Error(`out of step: ${e.key} instead of ${key}`); fn?.(1); const mine = G().sent || w.live; this.closeGate(); this.waiting = null; this.gi++; this.segAt = e.at; this.segT = 0; if (e.pos) for (const c of HEROES) { const p = e.pos[c]; if (p && this.e.free?.includes(c)) { const C = this.c[c]; C.pos.x = p[0]; C.pos.z = p[1]; C.yaw = p[2]; } } if (mine && !this.fast && key !== "page") { setG({ good: true }); audio.sfx("chime", .4); setTimeout(() => setG({ good: false }), 1300); } this.last = e; return e.value;
+  }
+  last: Ev | null = null;
+  answer(v: string) { const t = this.myTask(); if (!t || G().sent || !t.opts?.includes(v)) return; setG({ sent: true }); if (!net.act(t, v)) { setG({ sent: false }); return; } this.closeGate(); }
+  press() { const u = this.waiting?.ui; if (!this.waiting?.live) return; if (u?.type === "aim") { const v = G().meter?.value ?? 0; this.answer(Math.abs(v - .5) < .2 ? "good" : "bad"); } else if (u?.type === "action") this.answer("ok"); }
+  private closeGate() { const w = this.waiting; if (w) { w.live = false; for (const f of w.off.splice(0)) f(); } setG({ menu: null, action: null, pager: null, meter: null, cakeHint: null }); this.actionHeld = false; }
+  /** draws or removes the private controls whenever the task, the step or the connection changes */
+  refresh(again = false) {
+    const w = this.waiting; if (!w || this.fast) return; const t = this.myTask(), on = !!t && !G().sent && !this.events[w.n]; if (again && w.live) this.closeGate(); if (on === w.live) return; if (!on) { this.closeGate(); return; } w.live = true; const u = w.ui, opts = t!.opts ?? []; input.act = input.special = false;
+    if (u.type === "action") setG({ action: { label: u.label, hint: u.hint } }); if (u.type === "hold") setG({ action: { label: u.label, hint: "চেপে ধরে রাখো" }, meter: { value: 0, label: u.meter } }); if (u.type === "aim") setG({ action: { label: u.label, hint: u.hint } }); if (u.type === "drag") setG({ cakeHint: u.hint, meter: { value: 0, label: u.meter } }); if (u.type === "cards") setG({ cakeHint: u.hint }); if (u.type === "page") setG({ pager: { prev: u.page > 0, last: u.page === u.pages - 1 } });
+    if (u.type === "menu") setG({ menu: { title: u.title, items: u.items.map(i => ({ ...i, done: !opts.includes(i.id) })).filter(i => i.done === false || u.items.length > 1), close: opts.includes("close") ? u.close : undefined } }); if (u.type === "pick") for (const s of u.spots) if (opts.includes(s.id)) w.off.push(this.e.addSpot({ ...s, use: () => this.answer(s.id) }));
+  }
+  action(key: string, label: string, hint?: string) { return this.gate(key, { type: "action", label, hint }); }
+  menu(key: string, title: string, items: Choice[], close?: string) { return this.gate(key, { type: "menu", title, items, close }); }
+  pick(key: string, spots: Omit<Spot, "use">[]) { return this.gate(key, { type: "pick", spots }); }
+  hold(key: string, label: string, secs: number, meter: string, fn?: (k: number) => void) { return this.gate(key, { type: "hold", label, secs, meter, fn }); }
+  /** optional shared gestures any of the three may send at any time */
+  emotes(label: string | null, kind = "clap", fn?: (c: Hero) => void, hint?: string) { net.onEmote = label && fn ? (c, k) => { if (k === kind) fn(c); } : null; this.emoteKind = kind; this.localBtn = null; setG({ emote: label && net.me ? { label, hint } : null }); } private emoteKind = "clap"; private localBtn: (() => void) | null = null;
+  /** a button that changes only this device's view */
+  viewBtn(label: string | null, fn?: () => void, hint?: string) { this.localBtn = fn ?? null; setG({ emote: label && net.role !== "viewer" ? { label, hint } : null }); }
+  emoteHit() { if (this.localBtn) this.localBtn(); else net.send({ t: "em", k: this.emoteKind, c: net.me ?? undefined }); }
+
+  // ------------------------------------------------ scenery
+  async place(id: Parameters<Engine["env"]>[0]) { const my = this.token; this.loading = true; try { await this.e.env(id); } finally { if (my === this.token) this.loading = false; } if (my !== this.token) throw new Cancel(); }
+  async veil(on: boolean, text = "") { this.want = on; this.wantText = text; if (!this.fast) setG({ veil: on, veilText: on ? text : "" }); await this.wait(on ? .65 : .05); }
+  lift() { this.want = false; if (!this.fast) setG({ veil: false, veilText: "" }); } private want = true; private wantText = "";
   /** scene header: loads the place, shows the chapter name, lifts the veil */
-  async open(env: Parameters<Engine["env"]>[0], music: string, setup: () => void | Promise<void>) { const my = this.token; await this.e.env(env); if (my !== this.token) throw new Cancel(); await setup(); if (my !== this.token) throw new Cancel(); void audio.music(music); for (let i = 0; i < 3; i++) await this.wait(.02); setG({ veil: false, sceneTitle: G().scene ? SCENES[G().scene] : null }); setTimeout(() => setG({ sceneTitle: null }), 3600); await this.wait(.7); }
+  async open(env: Parameters<Engine["env"]>[0], music: string, setup: () => void | Promise<void>, title = true) { await this.place(env); this.loading = true; const my = this.token; try { await setup(); } finally { if (my === this.token) this.loading = false; } if (my !== this.token) throw new Cancel(); void audio.music(music); await this.wait(.08); this.lift(); if (title && this.info && !this.fast) { const T = this.info.title; setG({ sceneTitle: T }); setTimeout(() => { if (G().sceneTitle === T) setG({ sceneTitle: null }); }, 3600); } await this.wait(.7); }
 
   // ------------------------------------------------ speech and captions
   async say(who: Who, text: string, o: { to?: CharId | null; hold?: number; clip?: string | null; auto?: boolean; face?: Character["face"] } = {}) {
-    const n = NAMES[who], ids: CharId[] = who === "all" ? ["labiba", "mia", "ma", "dadi"] : who === "vendor" ? [] : [who as CharId]; const cs = ids.map(i => this.c[i]).filter(c => c?.root.visible), dur = o.hold ?? Math.max(1.7, .9 + text.length * .062); for (const c of cs) { c.talking = true; if (o.face) c.face = o.face; if (o.to) c.lookAt(this.c[o.to]); if (o.clip) c.gesture(o.clip); }
-    setG({ line: { who, name: n.name, color: n.color, text, key: ++lineKey } }); const key = lineKey, talk = Math.min(dur - .2, .3 + text.length * .055); let t = 0; const cin = !G().control;
-    try { await this.until(dt => { t += dt; if (t > talk) for (const c of cs) c.talking = false; return t >= dur || (cin && this.tap && t > .35); }); } finally { for (const c of cs) c.talking = false; if (G().line?.key === key) setG({ line: null }); }
+    const n = NAMES[who], ids: CharId[] = who === "all" ? ["labiba", "mia", "ma", "dadi"] : who === "three" ? ["ethia", "labiba", "mia"] : who === "vendor" ? [] : [who as CharId]; const cs = ids.map(i => this.c[i]).filter(c => c?.root.visible), dur = o.hold ?? Math.max(1.7, .9 + text.length * .062); for (const c of cs) { c.talking = true; if (o.face) c.face = o.face; if (o.to) c.lookAt(this.c[o.to]); if (o.clip) c.gesture(o.clip); }
+    setG({ line: { who, name: n.name, color: n.color, text, key: ++lineKey } }); const key = lineKey, talk = Math.min(dur - .2, .3 + text.length * .055); let t = 0;
+    try { await this.until(dt => { t += dt; if (t > talk) for (const c of cs) c.talking = false; return t >= dur; }); } finally { for (const c of cs) c.talking = false; if (G().line?.key === key) setG({ line: null }); }
     await this.wait(.12);
   }
   async caption(text: string, s = 3.4, big = false) { setG({ caption: { text, big, key: ++lineKey } }); await this.wait(s); setG({ caption: null }); await this.wait(.7); }
-  objective(t: string | null) { setG({ objective: t, objectiveDone: false }); if (t) audio.sfx("click", .4); }
-  async done() { setG({ objectiveDone: true }); audio.sfx("chime", .5); await this.wait(.9); setG({ objective: null, objectiveDone: false }); }
+  /** a breath after an accomplished step */
+  async done() { await this.wait(.9); }
 
   // ------------------------------------------------ player control
-  control(active: Playable, who: Playable[], o: { yaw?: number; dist?: number; pitch?: number; hold?: boolean } = {}) { const e = this.e; e.followers = who; e.holding = !!o.hold; setG({ active, selectable: who, control: true, cinema: false }); for (const w of who) this.c[w].lookAt(null); e.focus = null; e.follow(o.yaw, o.dist, o.pitch); }
-  cinema() { setG({ control: false, cinema: true, prompts: [] }); this.e.auto = null; for (const k in this.c) this.c[k as CharId].wantSpeed = 0; }
-  spot(s: Omit<Spot, "use"> & { use: () => void }) { const off = this.e.addSpot(s); this.cleanup.push(off); return off; }
-  /** wait until the player uses one of the given places */
-  pick(list: Omit<Spot, "use">[]) { return new Promise<string>((ok, no) => { const offs: (() => void)[] = []; const w = { fn: () => false, ok: () => {}, no: (e: Error) => { offs.forEach(f => f()); no(e); } }; this.waiters.add(w); for (const s of list) offs.push(this.e.addSpot({ ...s, use: () => { this.waiters.delete(w); offs.forEach(f => f()); audio.sfx("click", .6); ok(s.id); } })); }); }
-  menuPick: ((id: string) => void) | null = null; actionHit: (() => void) | null = null; actionHeld = false;
-  menu(title: string, items: Choice[], close?: string) { return new Promise<string>((ok, no) => { const w = { fn: () => false, ok: () => {}, no: (e: Error) => { setG({ menu: null }); no(e); } }; this.waiters.add(w); setG({ menu: { title, items, close } }); this.menuPick = id => { this.waiters.delete(w); this.menuPick = null; setG({ menu: null }); audio.sfx("click", .6); ok(id); }; }); }
-  /** big on-screen button (or E / Space) */
-  async action(label: string, hint?: string) { let hit = false; setG({ action: { label, hint } }); this.actionHit = () => { hit = true; }; input.act = input.special = false; await this.until(() => hit || input.act || input.special); this.actionHit = null; setG({ action: null }); audio.sfx("click", .6); }
-  actionBtn(label: string | null, fn?: () => void, hint?: string) { setG({ action: label ? { label, hint } : null }); this.actionHit = label ? fn ?? null : null; }
-  async hold(label: string, secs: number, meter: string, fn?: (k: number) => void) { let k = 0; setG({ action: { label, hint: "চেপে ধরে রাখো" }, meter: { value: 0, label: meter } }); await this.until(dt => { const on = this.actionHeld || held; k = Math.max(0, k + (on ? dt : -dt * .5) / secs); fn?.(k); setG({ meter: { value: Math.min(1, k), label: meter } }); return k >= 1; }); setG({ action: null, meter: null }); }
+  /** free walking: each hero is steered from their own device, watchers follow the leading hero */
+  control(lead: Hero, who: Hero[], o: { yaw?: number; dist?: number; pitch?: number; hold?: boolean } = {}) { const e = this.e, me = net.me, own = me && who.includes(me) ? me : null; e.free = who; e.remote.clear(); e.holding = !!o.hold; setG({ active: own ?? lead, control: !!own, cinema: false }); for (const w of who) this.c[w].lookAt(null); e.focus = null; e.follow(o.yaw, o.dist, o.pitch); }
+  cinema() { setG({ control: false, cinema: true, prompts: [] }); this.e.auto = null; this.e.free = null; this.e.holding = false; this.e.remote.clear(); for (const k in this.c) this.c[k as CharId].wantSpeed = 0; }
 
   // ------------------------------------------------ staging
   show(...ids: CharId[]) { for (const i of ids) this.c[i].setVisible(true); }
@@ -93,7 +147,8 @@ export class Director {
     await this.wait(.55); await this.tween(.75, q => { k = q; if (q > .6) t.face = { ...t.face, aa: .6 }; }); await this.wait(.16); if (off) { off(); m!.removeFromParent(); } t.face = { smile: .5 }; t.chewing = o.chew ?? 1.6; audio.sfx(o.sfx ?? "munch", .8); await this.tween(.5, q => { k = 1 - q; }); c.reach("r", null, 4); await this.wait(.3);
   }
   async sip(id: CharId, glass: THREE.Object3D) { const c = this.c[id], p = glass.position.clone(); let k = 0; const m = new V(), wasY = glass.rotation.x; c.reach("r", { pos: q => { c.mouth(m).add(new V(-.02, -.085, .075).applyAxisAngle(new V(0, 1, 0), c.yaw)); q.lerpVectors(p.clone().add(new V(-.02, .05, 0).applyAxisAngle(new V(0, 1, 0), c.yaw)), m, ss(k)); }, grip: .8, pole: new V(-.8, -.7, .1) }, 4.5); await this.wait(.55); const off = this.every(() => { const h = c.bones.middle_01_r.getWorldPosition(new V()); glass.position.copy(h).add(new V(.015, -.055, .02).applyAxisAngle(new V(0, 1, 0), c.yaw)); }); await this.tween(.8, q => { k = q; }); audio.sfx("drink", .8); c.headNod = -.16; await this.wait(1.0); c.headNod = 0; await this.tween(.7, q => { k = 1 - q; }); off(); glass.position.copy(p); glass.rotation.x = wasY; c.reach("r", null, 4); await this.wait(.2); }
-  starsHere(list: [number, number, number, number][]) { for (const [i, x, y, z] of list) this.e.addStar(i, x, y, z, k => { const s = [...new Set([...G().stars, k])]; setG({ stars: s, starLine: STARS[k] }); setTimeout(() => setG({ starLine: null }), 5200); }); }
+  starsHere(list: [number, number, number, number][]) { for (const [i, x, y, z] of list) this.e.addStar(i, x, y, z, k => net.send({ t: "star", i: k })); }
+  starTaken(i: number) { const x = this.e.stars.find(s => s.i === i); if (x) x.o.visible = false; if (this.fast) return; audio.sfx("star", .6); setG({ starLine: STARS[i] }); setTimeout(() => setG({ starLine: null }), 5200); }
   pop(p: THREE.Vector3, n = 70) { audio.sfx("pop", .8); this.e.fx.burst("confetti", p, n, { cols: ["#f7c948", "#e8476a", "#38b6a6", "#7f6df2", "#ffffff"], speed: 4.2, size: .035, life: 4.2, up: 1.2, g: -2.4 }); }
 }
 let held = false;

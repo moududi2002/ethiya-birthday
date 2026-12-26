@@ -4,9 +4,8 @@ export const input = { x: 0, y: 0, jx: 0, jy: 0, dx: 0, dy: 0, zoom: 0, run: fal
 const keys = new Set<string>(); let lookId: number | null = null, lx = 0, ly = 0, pinch = 0; const pts = new Map<number, { x: number; y: number }>();
 export function bindInput(el: HTMLElement) {
   const kd = (e: KeyboardEvent) => {
-    if (e.repeat) return; keys.add(e.code); if (e.code === "KeyE" || e.code === "Enter") input.act = true; if (e.code === "Space") { input.special = true; e.preventDefault(); }
-    if (e.code === "Escape" && G().phase === "play") setG({ paused: !G().paused, panel: "none" });
-    if (["Digit1", "Digit2", "Digit3"].includes(e.code)) { const c = (["ethia", "labiba", "mia"] as const)[+e.code[5] - 1]; if (G().selectable.includes(c)) setG({ active: c }); }
+    if (e.repeat || /INPUT|SELECT|TEXTAREA/.test((e.target as HTMLElement)?.tagName ?? "")) return; keys.add(e.code); if (e.code === "KeyE" || e.code === "Enter") input.act = true; if (e.code === "Space") { input.special = true; e.preventDefault(); }
+    if (e.code === "Escape") setG({ paused: !G().paused, panel: "none" });
   };
   const ku = (e: KeyboardEvent) => keys.delete(e.code);
   const down = (e: PointerEvent) => { el.setPointerCapture?.(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (e.pointerType === "touch") setG({ touch: true }); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); } lookId = e.pointerId; lx = e.clientX; ly = e.clientY; Object.assign(input.pointer, { x: e.clientX, y: e.clientY, down: true, moved: 0 }); input.drag = [{ x: e.clientX, y: e.clientY }]; };

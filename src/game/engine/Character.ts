@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { Clip, ClipSet, mix, sample } from "./anim";
 
-export type CharId = "ethia" | "labiba" | "mia" | "ma" | "dadi" | "npcman" | "npcwoman";
+export type CharId = "ethia" | "labiba" | "mia" | "ma" | "dadi" | "moududi" | "npcman" | "npcwoman";
 export type Face = Partial<Record<"smile" | "laugh" | "aa" | "oo" | "browUp" | "browSad" | "browDown" | "sour" | "sad" | "blinkL" | "blinkR", number>>;
 const V = THREE.Vector3, Q = THREE.Quaternion;
 const v1 = new V(), v2 = new V(), v3 = new V(), v4 = new V(), v5 = new V(), q1 = new Q(), q2 = new Q(), q3 = new Q(), q4 = new Q(), m1 = new THREE.Matrix4(), e1 = new THREE.Euler();
@@ -38,7 +38,7 @@ export class Character {
   gy: (x: number, z: number) => number = () => 0;
 
   constructor(public id: CharId, public model: THREE.Object3D, public set: ClipSet, h: number) {
-    this.height = h; this.male = id === "mia" || id === "npcman"; this.root.add(model); this.nb = set.bones.length;
+    this.height = h; this.male = id === "mia" || id === "npcman" || id === "moududi"; this.root.add(model); this.nb = set.bones.length;
     this.pose = new Float32Array(this.nb * 4 + 3); this.tmp = new Float32Array(this.nb * 4 + 3); this.prev = new Float32Array(this.nb * 4 + 3); this.mask = new Float32Array(this.nb);
     model.traverse(o => {
       if ((o as THREE.Bone).isBone) { this.bones[o.name] = o; this.rest[o.name] = o.position.clone(); this.wq[o.name] = new Q(); }
@@ -103,6 +103,9 @@ export class Character {
     if (dt > 0) { v1.copy(this.pos).sub(this.lastPos).divideScalar(dt); if (v1.length() > 8) v1.set(0, 0, 0); this.vel.lerp(v1, 1 - Math.exp(-8 * dt)); this.yawVel = damp(this.yawVel, angDiff(this.lastYaw, this.yaw) / dt, 8, dt); }
     this.lastPos.copy(this.pos); this.lastYaw = this.yaw; this.skirt(dt); if (this.bones.hair_1) this.hair(dt);
   }
+
+  /** bookkeeping only, no pose: used while catching up */
+  skim(dt: number) { this.speed = damp(this.speed, this.wantSpeed, 9, dt); this.curT += dt; if (this.over) { this.over.t += dt * this.over.rate; if (!this.over.loop && this.over.t > this.over.clip.dur) this.over = null; } this.lastPos.copy(this.pos); this.lastYaw = this.yaw; this.leanS.copy(this.lean); if (this.chewing > 0) this.chewing -= dt; this.root.quaternion.setFromAxisAngle(UP, this.yaw).multiply(this.tilt); }
 
   private lookStep(dt: number) {
     const head = this.bones.head, neck = this.bones.neck_01; let ey = 0, ep = 0, on = 0;
