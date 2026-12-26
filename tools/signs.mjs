@@ -1,0 +1,3 @@
+import {chromium} from '/home/claude/tools/viewer/node_modules/playwright-core/index.mjs';import fs from 'fs';
+const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});const p=await b.newPage({viewport:{width:2048,height:2048}});await p.goto('file:///home/claude/tools/signs.html');await p.evaluate(()=>document.fonts.ready);await p.waitForTimeout(600);
+const r=await p.evaluate(()=>Object.fromEntries([...document.querySelectorAll('.s')].map(e=>{const q=e.getBoundingClientRect();return[e.id,[q.x/2048,q.y/2048,(q.x+q.width)/2048,(q.y+q.height)/2048]]})));fs.writeFileSync('/home/claude/env/signs.json',JSON.stringify(r));console.log(Math.max(...Object.values(r).map(x=>x[3])));await p.screenshot({path:'/home/claude/env/signs.png'});await b.close();

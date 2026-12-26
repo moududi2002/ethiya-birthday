@@ -1,0 +1,46 @@
+<!doctype html><meta charset=utf8><style>
+@font-face{font-family:H;src:url(../fonts/HindSiliguri-Bold.ttf)}@font-face{font-family:G;src:url(../fonts/Galada-Regular.ttf)}@font-face{font-family:T;src:url(../fonts/TiroBangla-Regular.ttf)}@font-face{font-family:A;src:url(../fonts/Atma-SemiBold.ttf)}@font-face{font-family:Am;src:url(../fonts/Amiri-Bold.ttf)}@font-face{font-family:M;src:url(../fonts/Mina-Bold.ttf)}
+body{margin:0;width:2048px;height:2048px;background:#777;display:flex;flex-wrap:wrap;align-content:flex-start;gap:8px}
+.s{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;text-align:center;box-sizing:border-box;line-height:1.15;flex-direction:column}
+.sg{width:500px;height:124px;font:52px/1.32 G;border:5px solid}.sg small{font:22px H;opacity:.95}
+.fl{width:104px;height:132px;font:62px A;color:#fff}
+</style><body><script>
+const B=document.body;const S=(id,c,st,h)=>{const d=document.createElement('div');d.className='s '+c;d.id=id;d.style.cssText=st;d.innerHTML=h;B.append(d)};
+const fl=['শু','ভ','জ','ন্ম','দি','ন','ই','থি','য়া'],fc=['#c84b6a','#e0a13a','#2f8a80','#7a5aa8','#c84b6a','#e0a13a','#2f8a80','#7a5aa8','#c84b6a'];
+fl.forEach((x,i)=>S('flag'+i,'fl','background:'+fc[i]+';box-shadow:inset 0 0 0 5px #fff6',x));
+const sg=(id,t,s,bg,fg,ex='')=>S(id,'sg',`background:${bg};color:${fg};border-color:${fg}55;${ex}`,`<div>${t}</div>${s?`<small>${s}</small>`:''}`);
+sg('kacchi','নবাবী কাচ্চি ঘর','খাসির কাচ্চি · বোরহানি · জালি কাবাব · ফিরনি','linear-gradient(#6d1220,#3f0710)','#f5cf7a');
+sg('fuchka','মামার ফুচকা','স্পেশাল টক-ঝাল','linear-gradient(90deg,#d8321f,#f08a1d)','#fff7dc');
+sg('chotpoti','চটপটি হাউজ','গরম গরম · ডিম-চটপটি','linear-gradient(90deg,#0e6b52,#29a071)','#fff3c4');
+sg('achar','খালার আচার ঘর','আম · জলপাই · বরই · তেঁতুল · চালতা','linear-gradient(90deg,#7a2f8a,#c2407a)','#ffe9a8');
+sg('jhalmuri','ঝালমুড়ি','ঝাল একটু বেশি?','#f4c430','#8a1f1f');
+sg('icecream','কুলফি-আইসক্রিম','মালাই · আম · চকলেট','linear-gradient(90deg,#2f7fc4,#8fd0ee)','#ffffff');
+sg('shop1','মায়ের দোয়া স্টোর','এখানে মোবাইল রিচার্জ করা হয়','#0b4f9c','#ffe45c');
+sg('shop2','রঙধনু কসমেটিকস','চুড়ি · ফিতা · আলতা','linear-gradient(90deg,#b81f6b,#ef6aa0)','#fff');
+sg('shop3','বইঘর','নতুন ও পুরাতন বই','#24402f','#f1e3bd','font-family:T');
+sg('shop4','ফুলের হাসি','গোলাপ · রজনীগন্ধা · গাঁদা','#fdf3e6','#b3203e');
+sg('shop5','মিষ্টিমুখ','রসগোল্লা · সন্দেশ · দই','linear-gradient(#e9a521,#c9720f)','#5a1206');
+sg('shop6','নিউ মডার্ন টেইলার্স','শার্ট · প্যান্ট · পাঞ্জাবি','#1b1f3a','#9fd8ff','font-family:M;font-size:46px');
+sg('shop7','আড্ডা চা-ঘর','দুধ চা · রং চা · মালাই চা','#4a2513','#ffcf8a');
+sg('shop8','সেবা ফার্মেসি','২৪ ঘণ্টা খোলা','#ffffff','#0c8f4a','font-family:H;font-size:52px');
+sg('mela','পৌষ মেলা','','linear-gradient(90deg,#c2185b,#ef6c00,#fbc02d,#ef6c00,#c2185b)','#fffbe6','font-size:72px');
+sg('pitha','পিঠাপুলি','ভাপা · চিতই · পাটিসাপটা','#8a3b12','#ffe3b0');
+sg('churi','চুড়ি-ফিতা','','#8e1f5c','#ffd6ea');
+sg('khelna','খেলনা ঘর','','#1566a8','#fff27a');
+sg('nagor','নাগরদোলা','','#b3201f','#ffe680');sg('ghurni','ঘূর্ণি','','#14606e','#ffe680');
+S('house','','width:250px;height:124px;background:#e8dcc0;color:#4d3620;font:52px T;border:8px solid #7b5a35','স্নেহনীড়');
+S('cakeTxt','','width:500px;height:124px;background:#fff;color:#b3345a;font:40px/1.25 G','Happy Birthday<br>Ethia');
+S('bism','','width:500px;height:230px;background:#143c36;color:#e8c777;font:64px Am;border:14px solid #b88a3e;box-shadow:inset 0 0 0 6px #0d2723','بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ');
+let cal='<div style="font:40px G;color:#fff;background:#b3203e;width:100%;padding:8px 0">ডিসেম্বর</div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;padding:6px 12px;font:20px H;width:92%">';const bn=n=>(''+n).replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d]);
+['র','সো','ম','বু','বৃ','শু','শ'].forEach((x,i)=>cal+=`<b style="color:${i==5?'#c00':'#777'}">${x}</b>`);for(let i=0;i<2;i++)cal+='<i></i>';for(let i=1;i<=31;i++)cal+=`<span style="${i==27?'background:#e0436b;color:#fff;border-radius:50%;box-shadow:0 0 0 3px #f7b8c8':''}">${bn(i)}</span>`;
+S('calendar','','width:300px;height:300px;background:#fffdf6;justify-content:flex-start;color:#333',cal+'</div>');
+const kid=(x,h,c,hj)=>`<g transform="translate(${x},0)"><path d="M-26 ${210} L-15 ${210-h*.55} L15 ${210-h*.55} L26 210Z" fill="${c}"/><circle cy="${210-h*.72}" r="${h*.17}" fill="#d9a27c"/><path d="M${-h*.18} ${210-h*.70} a${h*.18} ${h*.2} 0 0 1 ${h*.36} 0 ${hj?`l4 26 l${-h*.36-8} 0z`:`l0 34 l-7 0 l0 -34 q${-h*.11} -12 ${-h*.22} 0 l0 34 l-7 0z`}" fill="${hj||'#2a1712'}"/></g>`;
+S('photo1','','width:240px;height:240px;background:#f7efe0;border:12px solid #5b3a22',`<svg width=216 height=216><rect width=216 height=216 fill="#bfe0ea"/><circle cx=170 cy=44 r=20 fill="#ffe9a0"/><path d="M0 150 q108 -40 216 0 v70 h-216z" fill="#7fb069"/>${kid(80,120,'#e07a9a')}${kid(138,96,'#f2c14e')}</svg>`);
+S('photo2','','width:240px;height:240px;background:#f7efe0;border:12px solid #8b6a3b',`<svg width=216 height=216><rect width=216 height=216 fill="#f3d9c2"/><path d="M0 170 h216 v50 h-216z" fill="#c98f6b"/>${kid(70,150,'#0f5d5a','#dcc4ae')}${kid(142,158,'#c9687f')}</svg>`);
+S('photo3','','width:240px;height:240px;background:#f7efe0;border:12px solid #5b3a22',`<svg width=216 height=216><rect width=216 height=216 fill="#26324f"/><circle cx=160 cy=50 r=22 fill="#f7ecc4"/>${kid(54,130,'#8c1f2f','#8c1f2f')}${kid(110,122,'#efe9dc','#efe9dc')}${kid(166,150,'#c9687f')}</svg>`);
+const petal=(cx,cy,r,c,n=8)=>[...Array(n)].map((_,i)=>`<ellipse cx="${cx}" cy="${cy-r*.6}" rx="${r*.28}" ry="${r*.5}" fill="${c}" transform="rotate(${i*360/n} ${cx} ${cy})"/>`).join('')+`<circle cx="${cx}" cy="${cy}" r="${r*.24}" fill="#ffd23f"/>`;
+S('rick','','width:500px;height:300px;background:#0b6fb8',`<svg width=500 height=300><rect width=500 height=300 fill="#1f8ac0"/><rect y=190 width=500 height=110 fill="#1d8a4a"/><circle cx=250 cy=120 r=62 fill="#ffd23f"/><path d="M150 230 q40 -120 100 -30 q60 -90 100 30 q-100 40 -200 0" fill="#c2185b"/><path d="M250 200 q-90 -150 -160 -90 q20 90 160 90 q140 0 160 -90 q-70 -60 -160 90" fill="#00897b"/>${[[110,130],[150,95],[190,120],[310,120],[350,95],[390,130]].map(p=>`<circle cx=${p[0]} cy=${p[1]} r=13 fill="#fdd835"/><circle cx=${p[0]} cy=${p[1]} r=7 fill="#1a237e"/>`).join('')}<path d="M244 205 q-14 -70 8 -84 q16 6 10 84z" fill="#1565c0"/>${petal(50,240,46,'#ff4081')}${petal(450,240,46,'#ff4081')}${petal(60,50,34,'#ff7043')}${petal(440,50,34,'#ff7043')}<rect x=6 y=6 width=488 height=288 fill=none stroke="#ffeb3b" stroke-width=10 /></svg>`);
+S('menu','','width:500px;height:410px;background:#2a1a12;color:#f7e3b5;border:12px solid #a9762f;font:32px/1.45 H',`<div style="font:50px G;color:#ffc861">আজকের মেনু</div>কাচ্চি বিরিয়ানি<br>জালি কাবাব<br>বোরহানি<br>ফিরনি<div style="font:26px T;color:#ffd9a0;margin-top:8px">আজ জন্মদিন? ফিরনি আমাদের পক্ষ থেকে!</div>`);
+S('rug','','width:410px;height:410px;background:#7a1f2b',`<svg width=410 height=410><rect width=410 height=410 fill="#7a1f2b"/><rect x=14 y=14 width=382 height=382 fill=none stroke="#e0b765" stroke-width=6 /><rect x=34 y=34 width=342 height=342 fill="#1f3b52"/><rect x=50 y=50 width=310 height=310 fill="#8c2a35"/>${[...Array(5)].map((_,i)=>[...Array(5)].map((_,j)=>petal(85+i*60,85+j*60,24,(i+j)%2?'#e8c98a':'#d98a6a')).join('')).join('')}${petal(205,205,80,'#f0d9a8',12)}</svg>`);
+S('trunk','','width:410px;height:300px;background:#c2185b',`<svg width=410 height=300><rect width=410 height=300 fill="#c2185b"/>${petal(205,150,90,'#ffd54f',10)}${petal(60,70,44,'#4dd0e1')}${petal(350,70,44,'#4dd0e1')}${petal(60,230,44,'#4dd0e1')}${petal(350,230,44,'#4dd0e1')}<rect x=6 y=6 width=398 height=288 fill=none stroke="#ffeb3b" stroke-width=10 /></svg>`);
+</script>
