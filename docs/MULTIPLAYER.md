@@ -1,6 +1,6 @@
 # Real-time multiplayer: কীভাবে চলে
 
-## ১. আগের গঠন (tag `v1-solo`)
+## ১. আগের গঠন (branch `backup/v1-solo`)
 স্ট্যাটিক Next.js সাইট। `Engine` (three.js, চরিত্র, IK, ক্যামেরা), `Director` (দৃশ্যের async script), `store` (Zustand), React HUD। এক ব্রাউজারে একজন তিন চরিত্রই চালাত, কোনো সার্ভার-অবস্থা ছিল না।
 
 ## ২. নতুন গঠন
