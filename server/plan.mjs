@@ -2,7 +2,7 @@
  * The story orchestrator. Each scene is a generator that yields the steps the story waits for, in order:
  * who must act, what that player privately reads, and which answers are legal. Browsers never see this file.
  */
-import { FARMAN, LETTER } from "./content.mjs";
+import { FARMAN, PAGES, PAGE_BY } from "./content.mjs";
 
 export const SCENES = [
   ["royal", "রাজকীয় ফরমান"], ["letter", "আমার প্রিয় ছোট পাখি"], ["count", "একটি বিশেষ মুহূর্তের অপেক্ষা"], ["midnight", "রাত বারোটা"],
@@ -17,7 +17,7 @@ const DINE_TEXT = { ethia: "ইথিয়া মনি, এবার কী �
 
 export const PLAN = {
   *royal() { yield step("farman", E, "ইথিয়া মনি, তোমার নামে একটা রাজকীয় ফরমান এসেছে। সিলমোহর ভেঙে খুলে দেখো।", { ev: "DECREE_OPENED", data: () => ({ lines: FARMAN }) }); yield step("giftsee", E, "ফরমানটা পড়া হলে তোমার প্রথম উপহারটা দেখো।", { ev: "FIRST_GIFT" }); },
-  *letter() { let p = 0; while (true) { const v = yield step("page", E, "নিজের সময় নিয়ে পড়ো। তুমি পাতা ওলটালে সবার পাতা উলটাবে।", { ev: "LETTER_PAGE", opts: p ? ["prev", "next"] : ["next"] }); p += v === "next" ? 1 : -1; if (p >= LETTER.length) return; } },
+  *letter() { let p = 0; while (true) { const v = yield step("page", E, "নিজের সময় নিয়ে পড়ো। তুমি পাতা ওলটালে সবার পাতা উলটাবে।", { ev: "LETTER_PAGE", opts: p && PAGE_BY[p] === PAGE_BY[p - 1] ? ["prev", "next"] : ["next"] }); p += v === "next" ? 1 : -1; if (p >= PAGES.length) return; } },
   *count() { yield step("midnight", "server", "", { ev: "BIRTHDAY_STARTED" }); },
   *midnight() { yield step("wishL", L, "লাবিবা, সবার আগে তুমি বলো: শুভ জন্মদিন!", { ev: "BIRTHDAY_GREETING" }); yield step("wishM", M, "মিয়াভাই, এবার আপনার শুভেচ্ছা।", { ev: "BIRTHDAY_GREETING" }); yield step("thanks", E, "ইথিয়া মনি, আকাশের দিকে তাকিয়ে সবাইকে কিছু বলো।", { ev: "THANKS" }); },
   *night() { yield step("card", E, "ইথিয়া মনি, কার্ডটা খোলো।", { ev: "CARD_OPENED" }); yield step("cardin", E, "পড়া হলে গল্পের ভেতরে চলো।", { ev: "CARD_CLOSED" }); },
@@ -52,4 +52,4 @@ export const PLAN = {
   *carry() { yield step("ahead", L, "মিয়াভাইয়ের পাশে পাশে সামনে হাঁটো।", { ev: "WALKED", opts: ["ahead"], also: "লাবিবার পাশে পাশে হাঁটুন।" }); yield step("pain", L, "পা ব্যথার কথা বলো।", { ev: "FEET_HURT" }); yield step("lift", M, "লাবিবাকে কোলে তুলে নিন।", { ev: "CARRIED" }); },
   *final() {},
 };
-export const sceneData = (id) => id === "letter" ? { pages: LETTER } : {};
+export const sceneData = (id) => id === "letter" ? { pages: PAGES, by: PAGE_BY } : {};

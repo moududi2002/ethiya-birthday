@@ -4,7 +4,7 @@
  */
 export const NAMES = {
   ethia: { name: "ইথিয়া", color: "#f3a6b8" }, labiba: { name: "লাবিবা", color: "#8fd6cb" }, mia: { name: "মিয়াভাই", color: "#a9bdf5" },
-  ma: { name: "মা", color: "#f0a08c" }, dadi: { name: "দাদী", color: "#d8e0b8" }, all: { name: "সবাই", color: "#f5d28a" }, three: { name: "তিনজন একসঙ্গে", color: "#f5d28a" }, moududi: { name: "মওদূদী", color: "#e9c46a" }, vendor: { name: "মামা", color: "#e7c39a" },
+  ma: { name: "মা", color: "#f0a08c" }, dadi: { name: "দাদী", color: "#d8e0b8" }, all: { name: "সবাই", color: "#f5d28a" }, three: { name: "তিনজন একসঙ্গে", color: "#f5d28a" }, nafisa: { name: "নাফিসা", color: "#cdb4ec" }, moududi: { name: "মওদূদী", color: "#e9c46a" }, vendor: { name: "মামা", color: "#e7c39a" },
 } as const;
 export type Who = keyof typeof NAMES;
 

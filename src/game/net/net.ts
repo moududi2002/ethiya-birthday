@@ -7,6 +7,8 @@ class Net {
   ws: WebSocket | null = null; role: Role = "viewer"; private want: "hero" | "viewer" | null = null; private tries = 0; private timer: any = null; private pinger: any = null; private rtt = 1e9; private off = Date.now() - performance.now(); private samples: { rtt: number; off: number }[] = []; private pauseAcc = 0; private pausedAt: number | null = null; d: Director | null = null; private aid = 0; private lastPos: Record<string, string> = {}; onEmote: ((c: Hero, k: string) => void) | null = null; prog = { n: -1, scene: -1, k: 0 };
   now() { return performance.now() + this.off; }
   story() { return (this.pausedAt ?? this.now()) - this.pauseAcc; }
+  /** start of the fireworks: midnight, or twelve seconds after a late arrival on the roof (same rule as Room.zero) */
+  zero(at: number) { return Math.max(G().target, at + this.pauseAcc + 12_000); }
   get hero(): Hero | null { return (HEROES as string[]).includes(this.role) ? this.role as Hero : null; }
   /** the hero this device steers right now (the game master steers the leading one while rehearsing alone) */
   get me(): Hero | null { if (this.hero) return this.hero; const w = G().who; return this.role === "gm" && w && w.drivers[w.lead] === "gm" ? w.lead : null; }

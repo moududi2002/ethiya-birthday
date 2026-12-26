@@ -155,9 +155,10 @@ SK={'ethia':'#dcb092','labiba':'#d3a686','mia':'#bb8762','ma':'#c89773','dadi':'
 def cp(o): return {k:{**{a:(b.copy() if a!='M' else {q:w.copy() for q,w in b.items()}) for a,b in v.items()}} for k,v in o.items()}
 def make(name):
     global F08,F08J,F08L; c=Cast()
-    if name in('labiba',):
-        o,J,lm=cp(F06),F06J.copy(),{k:v.copy() for k,v in F06L.items()}; warp_head([o['head'],o['opacity']],J,lm,.955,1.025,1.0); smile_boost([o['head']]); body,g=body_F06('#12665f','#d9cbb0','#e3bd6b',SK[name]); bm=c.mat('cloth',body,nrm_img('Female_Adult_06','body'),.9,rough=.78); c.add('cloth',o['body'],bm)
-        ht=fix_lids(scarf_F06(o,'#cf9d8e','#e3bd6b',SK[name]),posmap(o['head'])[0],lm); e,h=split_eyes(o['head']); hm=c.mat('face',ht,nrm_img('Female_Adult_06','head'),.8,rough=.62); c.add('face',h,hm,True); c.mats.append({**std('eye',0,rough=.08)}); c.mats[-1]['pbrMetallicRoughness']['baseColorTexture']={'index':c.mats[hm]['pbrMetallicRoughness']['baseColorTexture']['index']}; c.add('eyes',e,len(c.mats)-1,True); c.add('hair',o['opacity'],c.mat('hair',fringe('#cf9d8e'),rough=.8,ds=True,alpha=.4),True); c.save(name,J,1.58)
+    if name in('labiba','nafisa'):
+        nf=name=='nafisa'; main,sc_='#5d3f7d' if nf else '#12665f','#c3aed6' if nf else '#cf9d8e'; SK.setdefault('nafisa',SK['labiba'])
+        o,J,lm=cp(F06),F06J.copy(),{k:v.copy() for k,v in F06L.items()}; warp_head([o['head'],o['opacity']],J,lm,*((1.045,.965,1.0,.02) if nf else (.955,1.025,1.0))); smile_boost([o['head']]); body,g=body_F06(main,'#d9cbb0','#e3bd6b',SK[name]); bm=c.mat('cloth',body,nrm_img('Female_Adult_06','body'),.9,rough=.78); c.add('cloth',o['body'],bm)
+        ht=fix_lids(scarf_F06(o,sc_,'#e3bd6b',SK[name]),posmap(o['head'])[0],lm); e,h=split_eyes(o['head']); hm=c.mat('face',ht,nrm_img('Female_Adult_06','head'),.8,rough=.62); c.add('face',h,hm,True); c.mats.append({**std('eye',0,rough=.08)}); c.mats[-1]['pbrMetallicRoughness']['baseColorTexture']={'index':c.mats[hm]['pbrMetallicRoughness']['baseColorTexture']['index']}; c.add('eyes',e,len(c.mats)-1,True); c.add('hair',o['opacity'],c.mat('hair',fringe(sc_),rough=.8,ds=True,alpha=.4),True); c.save(name,J,1.55 if nf else 1.58)
     if name in('ethia','ethia2'):
         if F08 is None: F08,F08J,F08L=load('Female_Adult_08')
         o=cp(F06); J=F06J.copy(); d=F06J[B('neck_01')]-F08J[B('neck_01')]; h=cp(F08); lm={k:v+d for k,v in F08L.items()}

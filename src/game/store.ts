@@ -2,6 +2,7 @@ import { create } from "zustand";
 import type { Hero, Pub, Role, Task, Who } from "./net/types";
 
 export type Playable = Hero;
+type Who2 = "labiba" | "nafisa" | "mia";
 export interface Line { who: string; name: string; color: string; text: string; key: number }
 export interface Choice { id: string; label: string; sub?: string; icon?: string; done?: boolean }
 export interface GameState {
@@ -10,7 +11,7 @@ export interface GameState {
   link: "off" | "connecting" | "on" | "lost" | "replaced"; role: Role | null; ping: number; room: Pub | null; who: Who | null; task: Task | null; gmTask: Task | null; sent: boolean; good: boolean; srvPause: { by: string; at: number } | null; startAt: number; target: number; rehearsal: boolean; toast: string | null;
   entry: "choose" | "code" | "select" | "confirm" | "welcome"; entryNote: string | null; pickHero: Hero | null;
   // shared picture
-  sceneTitle: string | null; active: Playable; control: boolean; cinema: boolean; line: Line | null; caption: { text: string; big?: boolean; key: number; top?: boolean } | null; letter: { kind: "farman" | "letter"; lines: string[]; page: number; pages: number; voice?: string | null } | null; countdown: boolean; ending: boolean; cards: { who: "labiba" | "mia"; open: number | null; done: number[] } | null; bday: { open: boolean } | null;
+  sceneTitle: string | null; active: Playable; control: boolean; cinema: boolean; line: Line | null; caption: { text: string; big?: boolean; key: number; top?: boolean } | null; letter: { kind: "farman" | "letter"; lines: string[]; page: number; pages: number; voice?: string | null; by?: Who2; first?: boolean } | null; countdown: boolean; ending: boolean; cards: { who: "labiba" | "mia"; open: number | null; done: number[] } | null; bday: { open: boolean } | null;
   // private layer
   prompts: { id: string; label: string }[]; menu: { title: string; items: Choice[]; close?: string } | null; action: { label: string; hint?: string } | null; emote: { label: string; hint?: string } | null; pager: { prev: boolean; last: boolean } | null; meter: { value: number; label: string; aim?: boolean } | null; cakeHint: string | null;
   gifts: number[]; stars: number[]; starLine: string | null; paused: boolean; panel: "none" | "gifts" | "settings" | "credits" | "gm";

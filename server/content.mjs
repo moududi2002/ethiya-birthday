@@ -19,3 +19,9 @@ const cut = (s, marks) => { const out = []; let a = 0; for (const m of marks) { 
 export const PART2_PAGES = cut(PART2, ["তুই বয়সে হয়তো", "তুই অনেক ছোট একটা"]);
 if (PART2_PAGES.join("") !== PART2) throw new Error("letter part 2 was altered");
 export const LETTER = [...PART1, ...PART2_PAGES.map(p => [p])];
+
+/** after Labiba, on the same screen: her cousin Nafisa and last of all Miyabhai. Their words stay exactly as they wrote them. */
+const NAFISA = ["Happy Birthday, আপু! 🎀 জীবনে সবসময় ভালো থেকো, নিজের সব ইচ্ছেগুলো পূরণ করো। আল্লাহ তোমাকে সুস্থ রাখুক, নেক হায়াত দান করুক আর জীবনের প্রতিটি পদক্ষেপে বরকত দিক। অনেক ভালোবাসা তোমার জন্য। ❤️"];
+const MIA = ["শুভ জন্মদিন প্রিয় শালীকা আমার আরেক বোন ।", "জীবন সুখের এবং শান্তির হোক।", "দোয়া করিও আমার জন্য সারাজীবন যেনো তোমার ভাল ভাই আমার শাশুড়ীর ভাল ছেলে আর তোমার বোনের ভাল স্বামী হয়ে সারাজীবন তোমাদের পাশে  থাকতে পারি। তোমরা আমার আর একটা পরিবার 💝", "মিয়াভাই"];
+export const PAGES = [...LETTER, NAFISA, MIA];
+export const PAGE_BY = [...LETTER.map(() => "labiba"), "nafisa", "mia"];

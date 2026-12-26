@@ -20,6 +20,8 @@ export class Room {
   // ---------------------------------------------------------------- clock: story time stands still while paused
   story(t = this.now()) { const p = this.s.paused; return (p ? p.at : t) - this.s.pauseAcc; }
   get target() { return this.s.rehearsal ? this.s.target : this.birthday; }
+  /** when the fireworks start: at midnight, or for a late arrival after its own ten second countdown (same rule as net.zero) */
+  get zero() { return Math.max(this.target, this.s.sceneAt + this.s.pauseAcc + 12_000); }
   // ---------------------------------------------------------------- orchestration
   rebuild() {
     this.gen = null; this.step = null; this.doneBy = new Set(); if (this.s.scene < 0) return; const sc = SCENES[this.s.scene]; this.gen = PLAN[sc.id](); let r = this.gen.next();
@@ -28,7 +30,7 @@ export class Room {
   arm() {
     clearTimeout(this.timer); if (!this.useTimers) return;
     if (this.s.phase === "starting") this.timer = setTimeout(() => { this.s.phase = "story"; this.openScene(0); }, Math.max(0, this.s.startAt - this.now()));
-    else if (this.step?.role === "server" && !this.s.paused) { const wait = Math.max(this.target - this.now(), this.s.sceneAt + 4000 - this.story()); this.timer = setTimeout(() => { if (this.now() >= this.target && this.story() >= this.s.sceneAt + 3900 && this.step?.role === "server") this.resolve("ok", "server", this.target); else this.arm(); }, Math.min(Math.max(0, wait), 30_000)); }
+    else if (this.step?.role === "server" && !this.s.paused) { const wait = this.zero - this.now(); this.timer = setTimeout(() => { if (this.now() >= this.zero && this.step?.role === "server") this.resolve("ok", "server", this.zero); else this.arm(); }, Math.min(Math.max(0, wait), 30_000)); }
   }
   openScene(i, delay = 1200) { if (i >= SCENES.length) { this.s.finished = true; this.s.phase = "done"; this.touch(); this.cast({ t: "snap", s: this.pub() }); return; } this.s.scene = i; this.s.events = []; this.s.sceneAt = this.story() + delay; this.pos = {}; this.rebuild(); this.s.seq++; this.touch(); this.cast({ t: "scene", scene: this.sceneInfo(), seq: this.s.seq, id: randomUUID(), name: "SCENE_CHANGED" }); this.sendTask(); this.arm(); }
   sceneInfo() { const sc = SCENES[this.s.scene]; return sc && { i: this.s.scene, id: sc.id, title: sc.title, at: this.s.sceneAt, run: this.s.run, data: { ...sceneData(sc.id), ...(sc.id === "letter" ? { voices: this.voices() } : {}) } }; }

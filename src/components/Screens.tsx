@@ -28,8 +28,8 @@ export function Starting() { const { startAt, phase } = useGame(); if (!startAt 
 function StartIn({ at }: { at: number }) { const left = Math.ceil((at - useNow(100)) / 1000); return <div className="starting" role="status"><h2>Everyone is Here!</h2><p>Your Special Day Is About to Begin...</p>{left <= 5 && left > 0 && <b key={left}>{bn(left)}</b>}</div>; }
 
 export function Countdown() {
-  const { target } = useGame(); const ms = Math.max(0, target - useNow(100)), t = Math.ceil(ms / 1000), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), sec = t % 60; useEffect(() => { if (t <= 10 && t > 0) audio.sfx("click", .6, t <= 3 ? 1.4 : 1); }, [t]);
-  if (t <= 10) return <div className="count last"><b key={t}>{t ? bn(t) : ""}</b></div>; const two = (n: number) => bn(n, { minimumIntegerDigits: 2 });
+  const { target, room } = useGame(), zero = net.zero(room?.scene?.at ?? 0); const ms = Math.max(0, zero - useNow(100)), t = Math.ceil(ms / 1000), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), sec = t % 60; useEffect(() => { if (t <= 10 && t > 0) audio.sfx("click", .6, t <= 3 ? 1.4 : 1); }, [t]);
+  if (t <= 10) return <div className="count last"><b key={t}>{t ? bn(t) : ""}</b></div>; if (zero > target) return null; const two = (n: number) => bn(n, { minimumIntegerDigits: 2 });
   return <div className="count"><h2>একটি বিশেষ মুহূর্তের অপেক্ষায়...</h2><p>ইথিয়া মনির জন্মদিন শুরু হতে আর...</p><div className="digits" role="timer">{h > 0 && <span><b>{two(h)}</b><small>ঘণ্টা</small></span>}<span><b>{two(m)}</b><small>মিনিট</small></span><span><b>{two(sec)}</b><small>সেকেন্ড</small></span></div></div>;
 }
 export function Ending() { const { ending, phase, role } = useGame(); if (!ending || phase !== "play") return null; return <div className="ending"><h2>{FINAL.happy}</h2><p>{FINAL.last}</p><div className="row"><button className="primary" onClick={() => setG({ paused: true, panel: "gifts" })}>কার্ড আর তারাগুলো দেখো</button>{role === "gm" && <button onClick={() => setG({ panel: "gm" })}>কোনো দৃশ্য আবার দেখাও</button>}</div></div>; }
