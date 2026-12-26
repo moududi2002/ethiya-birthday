@@ -30,5 +30,6 @@ npm test                 # গল্প-সার্ভারের পরীক
 - **VPS:** প্রথমবার `sudo bash deploy/setup.sh`, নতুন সংস্করণ `sudo bash deploy/update.sh`, কোড `sudo bash deploy/codes.sh`
 - **পরিচালক:** `gm` কোড দিয়ে ঢুকলে প্যানেল পাওয়া যায় (রিহার্সাল, দৃশ্য বদল, আটকে গেলে এগিয়ে দেওয়া)
 - **লাবিবার নিজের গলায় চিঠি (ঐচ্ছিক):** `letter-1.mp3` থেকে `letter-8.mp3` রাখুন `/var/lib/ethiya-birthday/voice/`-এ, পাতার লেখা গলার সঙ্গে আলোকিত হবে
+- **সব চরিত্রের কণ্ঠ:** `ethiya-voices.mp3` সার্ভারে তুলে `sudo bash deploy/voices.sh /root/ethiya-voices.mp3` (একবারই লাগে, দুটো গেমেই চলে; `voice/`-এ রাখা আসল রেকর্ডিং আগে বাজে)
 - বিস্তারিত: [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md) · [docs/DESIGN.md](docs/DESIGN.md) · লাইসেন্স [CREDITS.md](CREDITS.md)
 - প্রথম সংস্করণের অবিকল কপি: branch `backup/v1-solo`

@@ -19,3 +19,5 @@
 
 The recasting of the characters (clothes dye and embroidery, shawl, long hair, glasses, moustache, beard; `tools/rb.py`, `tools/cast.py`), all places, props, sound effects and music arrangements were made for this project (`tools/`).
 The characters were chosen and changed to match a written description. No photo of the family was used, so they are not likenesses.
+
+- সংলাপের কণ্ঠ: ElevenLabs (elevenlabs.io) দিয়ে তৈরি এআই কণ্ঠ, ফ্রি প্ল্যান, শুধু ব্যক্তিগত ও অবাণিজ্যিক ব্যবহারের জন্য। কারও আসল গলা নকল করা হয়নি।
