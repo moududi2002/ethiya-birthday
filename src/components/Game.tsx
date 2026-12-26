@@ -24,7 +24,7 @@ export default function Game() {
       try {
         const e = new Engine(el); rt.engine = e; const d = new Director(e); d.scripts = scenes; rt.director = d; off = bindInput(el); (window as any).__game = { e, d, net, G: useGame.getState, set: setG };
         await e.boot(p => setG({ progress: p * .6 })); await e.env("royal", p => setG({ progress: .6 + p * .4 })); e.start(); setG({ veilText: "" });
-        const me = await fetch("/api/me").then(r => r.json()).catch(() => null); if (me?.role) net.connect("hero"); else await d.side("entry");
+        const me = await fetch("/v1/api/me").then(r => r.json()).catch(() => null); if (me?.role) net.connect("hero"); else await d.side("entry");
       } catch (x) { console.error(x); setG({ phase: "fallback" }); }
     })();
     return () => off();

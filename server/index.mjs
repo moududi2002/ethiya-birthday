@@ -10,7 +10,7 @@ import { Room, ROLES } from "./room.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), PORT = Number(process.env.PORT ?? 3047), HOST = process.env.HOST ?? "127.0.0.1", DATA = path.resolve(process.env.DATA_DIR ?? path.join(root, "data"));
 fs.mkdirSync(DATA, { recursive: true, mode: 0o700 });
-const site = staticSite(path.join(root, "out")), auth = new Auth(DATA), stateFile = path.join(DATA, "room.json");
+const game = staticSite(path.join(root, "out")), solo = staticSite(path.join(root, "solo", "out"), game), auth = new Auth(DATA), stateFile = path.join(DATA, "room.json");
 let pending = null, saveT = null; const flush = () => { clearTimeout(saveT); saveT = null; if (!pending) return; const s = pending; pending = null; try { fs.writeFileSync(stateFile + ".tmp", s, { mode: 0o600 }); fs.renameSync(stateFile + ".tmp", stateFile); } catch (e) { console.error("state save failed", e.message); } }; const save = (s) => { pending = JSON.stringify(s); saveT ??= setTimeout(flush, 150); };
 const birthday = process.env.TEST_BIRTHDAY ? Number(process.env.TEST_BIRTHDAY) : undefined; const voices = () => [...Array(12).keys()].filter(i => fs.existsSync(path.join(DATA, "voice", `letter-${i + 1}.mp3`)));
 let room; try { room = new Room({ save, birthday, voices, state: JSON.parse(fs.readFileSync(stateFile, "utf8")) }); } catch (e) { if (e.code !== "ENOENT") { console.error("starting with a fresh room:", e.message); try { fs.copyFileSync(stateFile, `${stateFile}.bad-${Date.now()}`); } catch { /* nothing to keep */ } } room = new Room({ save, birthday, voices }); }
@@ -18,7 +18,7 @@ let room; try { room = new Room({ save, birthday, voices, state: JSON.parse(fs.r
 const ipOf = (req) => { const a = req.socket.remoteAddress ?? ""; return /^(::1|127\.|::ffff:127\.)/.test(a) ? (req.headers["x-forwarded-for"]?.split(",").at(-1).trim() || a) : a; };
 const cookie = (req) => /(?:^|;\s*)ethia_s=([\w-]+)/.exec(req.headers.cookie ?? "")?.[1]; const sameOrigin = (req) => { const o = req.headers.origin; if (!o) return false; try { return new URL(o).host === req.headers.host; } catch { return false; } };
 const json = (res, code, body, h = {}) => { res.writeHead(code, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...h }).end(JSON.stringify(body)); };
-const setCookie = (req, t) => ({ "set-cookie": `ethia_s=${t}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${t ? 259200 : 0}${req.headers["x-forwarded-proto"] === "https" ? "; Secure" : ""}` });
+const setCookie = (req, t) => ({ "set-cookie": `ethia_s=${t}; Path=/v1; HttpOnly; SameSite=Strict; Max-Age=${t ? 259200 : 0}${req.headers["x-forwarded-proto"] === "https" ? "; Secure" : ""}` });
 const body = (req) => new Promise((ok, no) => { let b = ""; req.on("data", c => { b += c; if (b.length > 2000) { no(new Error("big")); req.destroy(); } }); req.on("end", () => { try { ok(JSON.parse(b || "{}")); } catch (e) { no(e); } }); req.on("error", no); });
 
 async function api(req, res, url) {
@@ -29,13 +29,13 @@ async function api(req, res, url) {
   if (url === "/api/leave") { auth.drop(cookie(req)); return json(res, 200, { ok: true }, setCookie(req, "")); }
   return json(res, 404, { error: "path" });
 }
-const server = http.createServer((req, res) => { const url = (req.url ?? "/").split("?")[0]; if (url === "/healthz") return json(res, 200, { ok: true, phase: room.s.phase, members: room.members.size }); if (url.startsWith("/api/")) return void api(req, res, url).catch(e => { console.error(e); if (!res.headersSent) json(res, 500, { error: "server" }); }); if (url.startsWith("/voice/")) return voice(req, res, url); site(req, res); });
+const server = http.createServer((req, res) => { const full = (req.url ?? "/").split("?")[0], url = full === "/v1" || full.startsWith("/v1/") ? full.slice(3) || "/" : null; if (full === "/healthz") return json(res, 200, { ok: true, phase: room.s.phase, members: room.members.size }); if (url === null) return solo(req, res); if (url.startsWith("/api/")) return void api(req, res, url).catch(e => { console.error(e); if (!res.headersSent) json(res, 500, { error: "server" }); }); if (url.startsWith("/voice/")) return voice(req, res, url); req.url = url; game(req, res); });
 /** optional: drop letter-1.mp3, letter-2.mp3 ... into DATA_DIR/voice for Labiba's own voice */
 function voice(req, res, url) { const m = /^\/voice\/(letter-\d{1,2}\.mp3)$/.exec(url), f = m && path.join(DATA, "voice", m[1]); if (!f || !fs.existsSync(f)) return json(res, 404, { error: "voice" }); const st = fs.statSync(f); res.writeHead(200, { "content-type": "audio/mpeg", "content-length": st.size, "cache-control": "private, max-age=3600" }); if (req.method === "HEAD") return res.end(); fs.createReadStream(f).pipe(res); }
 
 const wss = new WebSocketServer({ noServer: true, maxPayload: 2048, perMessageDeflate: false }), socks = new Map(), perIp = new Map();
 server.on("upgrade", (req, sock, head) => {
-  const u = new URL(req.url, "http://x"), ip = ipOf(req), bad = (c) => { sock.write(`HTTP/1.1 ${c} No\r\nconnection: close\r\n\r\n`); sock.destroy(); }; if (u.pathname !== "/ws" || !sameOrigin(req)) return bad(403); if ((perIp.get(ip) ?? 0) >= 25 || socks.size >= 400) return bad(429);
+  const u = new URL(req.url, "http://x"), ip = ipOf(req), bad = (c) => { sock.write(`HTTP/1.1 ${c} No\r\nconnection: close\r\n\r\n`); sock.destroy(); }; if (u.pathname !== "/v1/ws" || !sameOrigin(req)) return bad(403); if ((perIp.get(ip) ?? 0) >= 25 || socks.size >= 400) return bad(429);
   const s = u.searchParams.get("as") === "viewer" ? null : auth.session(cookie(req)); if (u.searchParams.get("as") !== "viewer" && !s?.claimed) return bad(401); const role = s?.role ?? "viewer";
   wss.handleUpgrade(req, sock, head, (ws) => {
     // one device per hero: a second tab with the same session replaces the first (that is a reconnect)

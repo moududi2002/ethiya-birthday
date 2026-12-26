@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { audio } from "@/game/engine/audio";
+import { goFull } from "@/game/full";
 import { net } from "@/game/net/net";
 import { Hero } from "@/game/net/types";
 import { FINAL, NAMES, OPENING } from "@/game/story/text";
@@ -15,7 +16,7 @@ export function Lobby() {
   const s = useGame(); if (s.phase !== "lobby" || s.startAt) return null; const w = s.who, me = net.hero, mine = me && w?.roles[me]; const st = (h: Hero) => { const r = w?.roles[h]; return !r?.on ? ["wait", "Waiting to Join"] : r.ready ? ["ready", "Ready to Start"] : r.confirmed ? ["ok", "Character Confirmed"] : ["on", "Connected"]; };
   return <div className="lobby"><header><h2>{me ? "সবাই এলেই গল্প শুরু" : "গল্পটা শুরু হওয়ার অপেক্ষায়"}</h2>{s.rehearsal && <em className="reh">রিহার্সাল চলছে</em>}{!!w?.viewers && <span>{bn(w.viewers)} জন দর্শক বসে আছেন</span>}</header>
     <div className="seats">{(["labiba", "ethia", "mia"] as Hero[]).map(h => { const [k, t] = st(h); return <div key={h} className={"glass seat " + k + (me === h ? " me" : "")} style={{ ["--c" as any]: NAMES[h].color }}><b>{NAMES[h].name}{me === h && <small> (তুমি)</small>}</b><span><i />{t}</span></div>; })}</div>
-    {me && <button className={mine?.ready ? "ghost" : "primary"} onClick={() => { audio.start(); audio.sfx("click", .5); net.send({ t: "ready", on: !mine?.ready }); }}>{mine?.ready ? "প্রস্তুত! বাকিদের অপেক্ষায় (বদলাতে চাপ দাও)" : "আমি প্রস্তুত, শুরু করি"}</button>}
+    {me && <button className={mine?.ready ? "ghost" : "primary"} onClick={() => { audio.start(); audio.sfx("click", .5); goFull(); net.send({ t: "ready", on: !mine?.ready }); }}>{mine?.ready ? "প্রস্তুত! বাকিদের অপেক্ষায় (বদলাতে চাপ দাও)" : "আমি প্রস্তুত, শুরু করি"}</button>}
     {s.role === "gm" && <button className="ghost" onClick={() => setG({ panel: "gm" })}>পরিচালকের প্যানেল</button>}</div>;
 }
 export function Starting() { const { startAt, phase } = useGame(); if (!startAt || phase !== "lobby") return null; return <StartIn at={startAt} />; }

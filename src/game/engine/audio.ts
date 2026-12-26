@@ -15,12 +15,14 @@ class AudioSys {
     if (this.wantM) { const m = this.wantM; this.wantM = ""; void this.music(m); } if (this.wantA) { const a = this.wantA; this.wantA = ""; void this.ambience(a); }
   }
   load(n: string) { let p = this.buf.get(n); if (!p) { p = fetch(n.startsWith("/") ? n : `/assets/audio/${n}.mp3`).then(r => r.arrayBuffer()).then(b => this.ctx!.decodeAudioData(b)).catch(() => null); this.buf.set(n, p); } return p; }
+  /** crowds are heard from afar: no sharp highs */
+  private lp: BiquadFilterNode | null = null; private soft() { if (!this.lp) { this.lp = this.ctx!.createBiquadFilter(); this.lp.type = "lowpass"; this.lp.frequency.value = 1100; this.lp.Q.value = .3; this.lp.connect(this.sg); } return this.lp as unknown as GainNode; }
   private loop(b: AudioBuffer, bus: GainNode, fade: number, v: number) {
     const c = this.ctx!, src = c.createBufferSource(), g = c.createGain(); src.buffer = b; src.loop = true; src.loopStart = .45; src.loopEnd = Math.max(1, b.duration - .55 - Math.max(0, b.duration - Math.floor(b.duration * 100) / 100)); g.gain.value = 0; g.gain.linearRampToValueAtTime(v, c.currentTime + fade); src.connect(g).connect(bus); src.start(0, .02); return { src, g };
   }
   private stop(x: { g: GainNode; src: AudioBufferSourceNode } | null, fade = 1.6) { if (!x || !this.ctx) return; const t = this.ctx.currentTime; x.g.gain.cancelScheduledValues(t); x.g.gain.setValueAtTime(x.g.gain.value, t); x.g.gain.linearRampToValueAtTime(0, t + fade); x.src.stop(t + fade + .1); }
   async music(n: string, fade = 1.8) { if (this.wantM === n) return; this.wantM = n; if (!this.ctx) return; const old = this.cur; this.cur = null; this.stop(old, fade); if (!n) return; const b = await this.load(n); if (!b || this.wantM !== n) return; this.cur = { name: n, ...this.loop(b, this.mg, fade, 1) }; }
-  async ambience(n: string, v = .6) { if (this.wantA === n) return; this.wantA = n; if (!this.ctx) return; this.stop(this.amb); this.amb = null; if (!n) return; const b = await this.load(n); if (!b || this.wantA !== n) return; this.amb = { name: n, ...this.loop(b, this.sg, 2, v) }; }
+  async ambience(n: string, v = .6) { if (this.wantA === n) return; this.wantA = n; if (!this.ctx) return; this.stop(this.amb); this.amb = null; if (!n) return; const b = await this.load(n); if (!b || this.wantA !== n) return; this.amb = { name: n, ...this.loop(b, this.soft(), 3, v) }; }
   duck(on: boolean) { if (this.ctx && this.cur) this.cur.g.gain.setTargetAtTime(on ? .45 : 1, this.ctx.currentTime, .4); }
   /** returns length in seconds */
   sfx(n: string, v = 1, rate = 1, delay = 0) { if (!this.ctx || this.muted) return; void this.load(n).then(b => { if (!b || !this.ctx) return; const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = v; s.connect(g).connect(this.sg); s.start(this.ctx.currentTime + delay); }); }

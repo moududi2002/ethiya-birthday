@@ -6,6 +6,8 @@ import { net } from "@/game/net/net";
 import { Hero } from "@/game/net/types";
 import { NAMES } from "@/game/story/text";
 import { setG, useGame } from "@/game/store";
+import { toggleFull } from "@/game/full";
+import { Cards } from "./Cards";
 import { Letter } from "./Letter";
 import { bn, Countdown } from "./Screens";
 
@@ -19,7 +21,6 @@ function Stick() {
   useEffect(() => () => { input.jx = input.jy = 0; }, []);
   return <div ref={ref} className="stick" onPointerDown={e => { id.current = e.pointerId; e.currentTarget.setPointerCapture(e.pointerId); mv(e); }} onPointerMove={mv} onPointerUp={end} onPointerCancel={end} aria-label="হাঁটার নিয়ন্ত্রণ"><i style={{ transform: `translate(${p[0] * 34}px,${p[1] * 34}px)` }} /></div>;
 }
-const full = () => { const d = document as any, el = document.documentElement as any; if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen ?? d.webkitExitFullscreen)?.call(d); else (el.requestFullscreen ?? el.webkitRequestFullscreen)?.call(el)?.catch?.(() => {}); };
 
 /** the private layer: only this player's own instruction ever reaches this device */
 function Task() {
@@ -37,12 +38,12 @@ function Status() {
 
 export function Hud() {
   const s = useGame(); const d = rt.director, e = rt.engine; if (!d || !e || (s.phase !== "play" && s.phase !== "lobby" && s.phase !== "entry")) return null; const sc = s.room?.scene, first = sc?.id === "count" || sc?.id === "door", held = s.srvPause;
-  const tools = <div className="tools"><button aria-label="পুরো পর্দা" onClick={full}><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg></button><button aria-label="মেনু" onClick={() => setG({ paused: true, panel: "none" })}><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg></button></div>;
+  const tools = <div className="tools"><button aria-label="পুরো পর্দা" onClick={toggleFull}><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg></button><button aria-label="মেনু" onClick={() => setG({ paused: true, panel: "none" })}><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg></button></div>;
   if (s.phase !== "play") return <div className="hud">{tools}<Status />{s.toast && <div className="banner glass" role="status">{s.toast}</div>}</div>;
-  return <div className={"hud" + (s.cinema ? " cine" : "") + (s.touch ? " touch" : "") + (s.letter ? " reading" : "")}>
+  return <div className={"hud" + (s.cinema ? " cine" : "") + (s.touch ? " touch" : "") + (s.letter ? " reading" : "") + (s.cards || s.bday ? " carding" : "")}>
     <div className="bars" aria-hidden />
     {s.sceneTitle && sc && <div className="chapter" key={sc.i}><small>দৃশ্য {bn(sc.i + 1)}</small><h2>{s.sceneTitle}</h2></div>}
-    <Letter />{s.countdown && <Countdown />}
+    <Letter /><Cards pick={s.cakeHint && !s.sent ? i => d.answer(String(i)) : null} />{s.countdown && <Countdown />}
     {tools}<Status />{s.showFps && <div className="fps">{s.fps} fps · {s.ping} ms</div>}
     <Task />
     <div className="prompts">{s.prompts.map(p => <button key={p.id} id={"pr-" + p.id} className="prompt" onClick={() => e.press(p.id)}><b><i /></b><span>{p.label}</span></button>)}</div>
