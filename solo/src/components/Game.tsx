@@ -4,6 +4,7 @@ import { Engine } from "@/game/engine/Engine";
 import { bindInput } from "@/game/engine/input";
 import { Director } from "@/game/story/Director";
 import { scenes } from "@/game/story/scenes";
+import { loadVoices } from "@/game/voice";
 import { rt } from "@/game/runtime";
 import { loadSave, setG, useGame } from "@/game/store";
 import { Hud } from "./Hud";
@@ -20,7 +21,7 @@ export default function Game() {
     void (async () => {
       try {
         const e = new Engine(el); rt.engine = e; const d = new Director(e); d.scenes = scenes; rt.director = d; off = bindInput(el); (window as any).__game = { e, d, G: useGame.getState, set: setG, press: () => window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space" })) };
-        el.addEventListener("pointerup", () => { d.tap = true; }); await e.boot(p => setG({ progress: p * .55 })); await e.env("lane", p => setG({ progress: .55 + p * .45 })); if (!(window as any).__manual) e.start(); await d.go(0);
+        el.addEventListener("pointerup", () => { d.tap = true; }); await Promise.all([e.boot(p => setG({ progress: p * .55 })), loadVoices()]); await e.env("lane", p => setG({ progress: .55 + p * .45 })); if (!(window as any).__manual) e.start(); await d.go(0);
       } catch (x) { console.error(x); setG({ phase: "fallback" }); }
     })();
     return () => off();

@@ -12,7 +12,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), P
 fs.mkdirSync(DATA, { recursive: true, mode: 0o700 });
 const game = staticSite(path.join(root, "out")), solo = staticSite(path.join(root, "solo", "out"), game), auth = new Auth(DATA), stateFile = path.join(DATA, "room.json");
 let pending = null, saveT = null; const flush = () => { clearTimeout(saveT); saveT = null; if (!pending) return; const s = pending; pending = null; try { fs.writeFileSync(stateFile + ".tmp", s, { mode: 0o600 }); fs.renameSync(stateFile + ".tmp", stateFile); } catch (e) { console.error("state save failed", e.message); } }; const save = (s) => { pending = JSON.stringify(s); saveT ??= setTimeout(flush, 150); };
-const birthday = process.env.TEST_BIRTHDAY ? Number(process.env.TEST_BIRTHDAY) : undefined; const voices = () => [...Array(12).keys()].filter(i => fs.existsSync(path.join(DATA, "voice", `letter-${i + 1}.mp3`)));
+const birthday = process.env.TEST_BIRTHDAY ? Number(process.env.TEST_BIRTHDAY) : undefined; const voices = () => [...Array(12).keys()].filter(i => voiceFile(`letter-${i + 1}.mp3`));
 let room; try { room = new Room({ save, birthday, voices, state: JSON.parse(fs.readFileSync(stateFile, "utf8")) }); } catch (e) { if (e.code !== "ENOENT") { console.error("starting with a fresh room:", e.message); try { fs.copyFileSync(stateFile, `${stateFile}.bad-${Date.now()}`); } catch { /* nothing to keep */ } } room = new Room({ save, birthday, voices }); }
 
 const ipOf = (req) => { const a = req.socket.remoteAddress ?? ""; return /^(::1|127\.|::ffff:127\.)/.test(a) ? (req.headers["x-forwarded-for"]?.split(",").at(-1).trim() || a) : a; };
@@ -30,8 +30,14 @@ async function api(req, res, url) {
   return json(res, 404, { error: "path" });
 }
 const server = http.createServer((req, res) => { const full = (req.url ?? "/").split("?")[0], url = full === "/v1" || full.startsWith("/v1/") ? full.slice(3) || "/" : null; if (full === "/healthz") return json(res, 200, { ok: true, phase: room.s.phase, members: room.members.size }); if (url === null) return solo(req, res); if (url.startsWith("/api/")) return void api(req, res, url).catch(e => { console.error(e); if (!res.headersSent) json(res, 500, { error: "server" }); }); if (url.startsWith("/voice/")) return voice(req, res, url); req.url = url; game(req, res); });
-/** optional: drop letter-1.mp3, letter-2.mp3 ... into DATA_DIR/voice for Labiba's own voice */
-function voice(req, res, url) { const m = /^\/voice\/(letter-\d{1,2}\.mp3)$/.exec(url), f = m && path.join(DATA, "voice", m[1]); if (!f || !fs.existsSync(f)) return json(res, 404, { error: "voice" }); const st = fs.statSync(f); res.writeHead(200, { "content-type": "audio/mpeg", "content-length": st.size, "cache-control": "private, max-age=3600" }); if (req.method === "HEAD") return res.end(); fs.createReadStream(f).pipe(res); }
+/** Spoken lines. Real recordings in DATA_DIR/voice win over the generated ones that come with the project (or were fetched into voice-ai). */
+function voiceDirs() { return [path.join(DATA, "voice"), path.join(DATA, "voice-ai"), path.join(root, "voice")]; }
+function voiceFile(n) { for (const d of voiceDirs()) { const f = path.join(d, n); if (fs.existsSync(f)) return f; } return null; }
+const VOICE = /^((?:letter-\d{1,2})|(?:[a-z]+-[0-9a-f]{8}))\.mp3$/;
+/** length of a constant bitrate mp3 from its first frame header */
+function mp3Seconds(f) { const b = fs.readFileSync(f); let i = b.toString("latin1", 0, 3) === "ID3" ? 10 + ((b[6] << 21) | (b[7] << 14) | (b[8] << 7) | b[9]) : 0; for (const end = Math.min(b.length - 4, i + 8192); i < end; i++) if (b[i] === 0xff && (b[i + 1] & 0xe6) === 0xe2) { const v1 = (b[i + 1] & 0x18) === 0x18, k = (v1 ? [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320] : [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160])[b[i + 2] >> 4]; if (k) return Math.round((b.length - i) * 8 / k) / 1000; } return 0; }
+const lengths = new Map(); function voiceIndex() { const o = {}; for (const d of voiceDirs()) { let l = []; try { l = fs.readdirSync(d); } catch { /* not there */ } for (const n of l) { const m = VOICE.exec(n); if (!m || o[m[1]]) continue; const f = path.join(d, n), k = f + fs.statSync(f).mtimeMs; if (!lengths.has(k)) lengths.set(k, mp3Seconds(f)); if (lengths.get(k)) o[m[1]] = lengths.get(k); } } return o; }
+function voice(req, res, url) { if (url === "/voice/index.json") return json(res, 200, voiceIndex()); const n = url.slice(7), f = VOICE.test(n) ? voiceFile(n) : null; if (!f) return json(res, 404, { error: "voice" }); const st = fs.statSync(f); res.writeHead(200, { "content-type": "audio/mpeg", "content-length": st.size, "cache-control": "private, max-age=3600" }); if (req.method === "HEAD") return res.end(); fs.createReadStream(f).pipe(res); }
 
 const wss = new WebSocketServer({ noServer: true, maxPayload: 2048, perMessageDeflate: false }), socks = new Map(), perIp = new Map();
 server.on("upgrade", (req, sock, head) => {

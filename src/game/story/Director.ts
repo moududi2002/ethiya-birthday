@@ -6,6 +6,7 @@ import { input } from "../engine/input";
 import { net } from "../net/net";
 import { Ev, Hero, HEROES, Pub, SceneInfo, Task } from "../net/types";
 import { Choice, G, setG } from "../store";
+import { speak, voiceLen, voiceName } from "../voice";
 import { NAMES, STARS, Who } from "./text";
 
 export class Cancel extends Error {}
@@ -95,9 +96,9 @@ export class Director {
 
   // ------------------------------------------------ speech and captions
   async say(who: Who, text: string, o: { to?: CharId | null; hold?: number; clip?: string | null; auto?: boolean; face?: Character["face"] } = {}) {
-    const n = NAMES[who], ids: CharId[] = who === "all" ? ["labiba", "mia", "ma", "dadi"] : who === "three" ? ["ethia", "labiba", "mia"] : who === "vendor" ? [] : [who as CharId]; const cs = ids.map(i => this.c[i]).filter(c => c?.root.visible), dur = o.hold ?? Math.max(1.7, .9 + text.length * .062); for (const c of cs) { c.talking = true; if (o.face) c.face = o.face; if (o.to) c.lookAt(this.c[o.to]); if (o.clip) c.gesture(o.clip); }
-    setG({ line: { who, name: n.name, color: n.color, text, key: ++lineKey } }); const key = lineKey, talk = Math.min(dur - .2, .3 + text.length * .055); let t = 0;
-    try { await this.until(dt => { t += dt; if (t > talk) for (const c of cs) c.talking = false; return t >= dur; }); } finally { for (const c of cs) c.talking = false; if (G().line?.key === key) setG({ line: null }); }
+    const n = NAMES[who], ids: CharId[] = who === "all" ? ["labiba", "mia", "ma", "dadi"] : who === "three" ? ["ethia", "labiba", "mia"] : who === "vendor" ? [] : [who as CharId]; const cs = ids.map(i => this.c[i]).filter(c => c?.root.visible), vn = voiceName(who, text), vl = voiceLen(vn), dur = vl ? Math.max(o.hold ?? 0, vl + .3) : o.hold ?? Math.max(1.7, .9 + text.length * .062); for (const c of cs) { c.talking = true; if (o.face) c.face = o.face; if (o.to) c.lookAt(this.c[o.to]); if (o.clip) c.gesture(o.clip); }
+    setG({ line: { who, name: n.name, color: n.color, text, key: ++lineKey } }); const key = lineKey, talk = vl || Math.min(dur - .2, .3 + text.length * .055), hush = vl && !this.fast ? speak(vn) : null; let t = 0;
+    try { await this.until(dt => { t += dt; if (t > talk) for (const c of cs) c.talking = false; return t >= dur; }); } finally { if (t < vl) hush?.(); for (const c of cs) c.talking = false; if (G().line?.key === key) setG({ line: null }); }
     await this.wait(.12);
   }
   async caption(text: string, s = 3.4, big = false) { setG({ caption: { text, big, key: ++lineKey } }); await this.wait(s); setG({ caption: null }); await this.wait(.7); }
