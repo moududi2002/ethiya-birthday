@@ -4,6 +4,7 @@ import { audio } from "@/game/engine/audio";
 import { goFull } from "@/game/full";
 import { net } from "@/game/net/net";
 import { Hero } from "@/game/net/types";
+import { Credits, useCredits } from "./Credits";
 import { FINAL, NAMES, OPENING } from "@/game/story/text";
 import { setG, useGame } from "@/game/store";
 export const bn = (n: number, o?: Intl.NumberFormatOptions) => n.toLocaleString("bn-BD", o);
@@ -32,7 +33,7 @@ export function Countdown() {
   if (t <= 10) return <div className="count last"><b key={t}>{t ? bn(t) : ""}</b></div>; if (zero > target) return null; const two = (n: number) => bn(n, { minimumIntegerDigits: 2 });
   return <div className="count"><h2>একটি বিশেষ মুহূর্তের অপেক্ষায়...</h2><p>ইথিয়া মনির জন্মদিন শুরু হতে আর...</p><div className="digits" role="timer">{h > 0 && <span><b>{two(h)}</b><small>ঘণ্টা</small></span>}<span><b>{two(m)}</b><small>মিনিট</small></span><span><b>{two(sec)}</b><small>সেকেন্ড</small></span></div></div>;
 }
-export function Ending() { const { ending, phase, role } = useGame(); if (!ending || phase !== "play") return null; return <div className="ending"><h2>{FINAL.happy}</h2><p>{FINAL.last}</p><div className="row"><button className="primary" onClick={() => setG({ paused: true, panel: "gifts" })}>কার্ড আর তারাগুলো দেখো</button>{role === "gm" && <button onClick={() => setG({ panel: "gm" })}>কোনো দৃশ্য আবার দেখাও</button>}</div></div>; }
+export function Ending() { const { ending, phase, role, paused, panel } = useGame(), cr = useCredits(ending && phase === "play", paused || panel !== "none"); if (!ending || phase !== "play") return null; if (cr.rolling) return <Credits onEnd={cr.end} />; return <div className="ending"><h2>{FINAL.happy}</h2><p>{FINAL.last}</p><div className="row"><button className="primary" onClick={() => setG({ paused: true, panel: "gifts" })}>কার্ড আর তারাগুলো দেখো</button>{role === "gm" && <button onClick={() => setG({ panel: "gm" })}>কোনো দৃশ্য আবার দেখাও</button>}<button onClick={cr.again}>ক্রেডিট দেখো</button></div></div>; }
 
 /** for devices without WebGL */
 export function Fallback() { return <div className="fallback"><article><small>{OPENING.date}</small><h1>{OPENING.happy}</h1><p className="note">এই ডিভাইসে 3D গল্পটা চালানো গেল না। Chrome বা Safari-র নতুন ভার্সনে, অথবা অন্য একটা ফোনে খুলে দেখো।</p><p>{FINAL.dua}</p></article></div>; }

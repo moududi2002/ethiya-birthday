@@ -2,6 +2,7 @@
 import { audio } from "@/game/engine/audio";
 import { goFull } from "@/game/full";
 import { rt } from "@/game/runtime";
+import { Credits, useCredits } from "./Credits";
 import { FINAL, GIFTS, LABIBA_MESSAGE, OPENING, SCENES } from "@/game/story/text";
 import { setG, useGame } from "@/game/store";
 
@@ -16,7 +17,7 @@ export function Title() {
     {(stars.length > 0 || gifts.length > 0) && <span className="tally">তারা {stars.length.toLocaleString("bn-BD")}/৭ · কার্ড {gifts.length.toLocaleString("bn-BD")}/১০</span>}
     <span className="tip">হেডফোন লাগালে গল্পটা আরও কাছে আসবে</span></div></div>;
 }
-export function Ending() { const { ending, phase } = useGame(); if (!ending || phase !== "play") return null; return <div className="ending"><h2>{FINAL.happy}</h2><p>{FINAL.last}</p><div className="row"><button className="primary" onClick={() => void rt.director!.go(0)}>গল্পটা আবার দেখো</button><button onClick={() => setG({ paused: true, panel: "scenes" })}>কোনো একটা দৃশ্য দেখো</button><button onClick={() => setG({ paused: true, panel: "gifts" })}>কার্ডগুলো আবার পড়ো</button></div></div>; }
+export function Ending() { const { ending, phase, paused } = useGame(), cr = useCredits(ending && phase === "play", paused); if (!ending || phase !== "play") return null; if (cr.rolling) return <Credits onEnd={cr.end} />; return <div className="ending"><h2>{FINAL.happy}</h2><p>{FINAL.last}</p><div className="row"><button className="primary" onClick={() => void rt.director!.go(0)}>গল্পটা আবার দেখো</button><button onClick={() => setG({ paused: true, panel: "scenes" })}>কোনো একটা দৃশ্য দেখো</button><button onClick={() => setG({ paused: true, panel: "gifts" })}>কার্ডগুলো আবার পড়ো</button><button onClick={cr.again}>ক্রেডিট দেখো</button></div></div>; }
 
 /** a small storybook for devices without WebGL */
 export function Fallback() { return <div className="fallback"><article><small>{OPENING.date}</small><h1>{OPENING.happy}</h1><p className="note">এই ডিভাইসে 3D গল্পটা চালানো গেল না। Chrome বা Safari-র নতুন ভার্সনে খুলে দেখো। ততক্ষণ চিঠিটা এখানেই পড়ো।</p>{LABIBA_MESSAGE.map((l, i) => <p key={i}>{l}</p>)}<p className="sign">লাবিবা</p><h2>দশটি কার্ড</h2><ul>{[...GIFTS.labiba, ...GIFTS.mia].map((g, i) => <li key={i}>{g}<em>{i < 5 ? "লাবিবা" : "মিয়াভাই"}</em></li>)}</ul><p>{FINAL.dua}</p></article></div>; }
