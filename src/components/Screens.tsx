@@ -12,9 +12,14 @@ export function useNow(ms = 100) { const [, set] = useState(0); useEffect(() => 
 
 export function Veil() { const { veil, veilText, phase, progress } = useGame(); const load = phase === "loading" || phase === "boot"; return <div className={"veil" + (veil ? " on" : "")} aria-hidden={!veil}>{load ? <div className="loader"><svg viewBox="-50 -50 100 100" aria-hidden>{[0, 1, 2, 3, 4].map(i => <path key={i} d="M0 0C14 -14 10 -34 0 -42C-10 -34 -14 -14 0 0" transform={`rotate(${i * 72})`} style={{ opacity: progress * 5 > i ? 1 : .16 }} />)}<circle r="5" /></svg><p>রাতটা সাজানো হচ্ছে... {bn(Math.round(progress * 100))}%</p></div> : veilText && <p>{veilText}</p>}</div>; }
 
+/** time left to the birthday, on the server clock, shown from the moment somebody joins */
+function LobbyClock() {
+  const target = useGame(s => s.target), ms = target - useNow(250); if (!target) return null; if (ms <= 0) return <p className="lclock"><b>আজ ইথিয়া মনির জন্মদিন!</b></p>;
+  const t = Math.ceil(ms / 1000), two = (n: number) => bn(n, { minimumIntegerDigits: 2 }); return <p className="lclock" role="timer">জন্মদিন শুরু হতে আর <b>{two(Math.floor(t / 3600))} : {two(Math.floor(t % 3600 / 60))} : {two(t % 60)}</b></p>;
+}
 export function Lobby() {
   const s = useGame(); if (s.phase !== "lobby" || s.startAt) return null; const w = s.who, me = net.hero, mine = me && w?.roles[me]; const st = (h: Hero) => { const r = w?.roles[h]; return !r?.on ? ["wait", "Waiting to Join"] : r.ready ? ["ready", "Ready to Start"] : r.confirmed ? ["ok", "Character Confirmed"] : ["on", "Connected"]; };
-  return <div className="lobby"><header><h2>{me ? "সবাই এলেই গল্প শুরু" : "গল্পটা শুরু হওয়ার অপেক্ষায়"}</h2>{s.rehearsal && <em className="reh">রিহার্সাল চলছে</em>}{!!w?.viewers && <span>{bn(w.viewers)} জন দর্শক বসে আছেন</span>}</header>
+  return <div className="lobby"><header><h2>{me ? "সবাই এলেই গল্প শুরু" : "গল্পটা শুরু হওয়ার অপেক্ষায়"}</h2><LobbyClock />{s.rehearsal && <em className="reh">রিহার্সাল চলছে</em>}{!!w?.viewers && <span>{bn(w.viewers)} জন দর্শক বসে আছেন</span>}</header>
     <div className="seats">{(["labiba", "ethia", "mia"] as Hero[]).map(h => { const [k, t] = st(h); return <div key={h} className={"glass seat " + k + (me === h ? " me" : "")} style={{ ["--c" as any]: NAMES[h].color }}><b>{NAMES[h].name}{me === h && <small> (তুমি)</small>}</b><span><i />{t}</span></div>; })}</div>
     {me && <button className={mine?.ready ? "ghost" : "primary"} onClick={() => { audio.start(); audio.sfx("click", .5); goFull(); net.send({ t: "ready", on: !mine?.ready }); }}>{mine?.ready ? "প্রস্তুত! বাকিদের অপেক্ষায় (বদলাতে চাপ দাও)" : "আমি প্রস্তুত, শুরু করি"}</button>}
     {s.role === "gm" && <button className="ghost" onClick={() => setG({ panel: "gm" })}>পরিচালকের প্যানেল</button>}</div>;
